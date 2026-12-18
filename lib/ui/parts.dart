@@ -1,10 +1,13 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
+import '../services/downloads.dart';
 import '../services/player.dart';
+import '../services/store.dart';
 import 'kit.dart';
 import 'series_page.dart';
 import 'sheikh_page.dart';
@@ -145,8 +148,8 @@ class SeriesTile extends StatelessWidget {
                     style: TextStyle(fontSize: 12.8, color: mutedOf(context), height: 1.4)),
               ]),
             ),
-            const SizedBox(width: 6),
-            Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+            const SizedBox(width: 8),
+            AvailRing(s, size: 34),
           ]),
         ),
       );
@@ -310,5 +313,202 @@ Future<void> resumeRecent(BuildContext c, Map<String, dynamic> r) async {
     await Player.I.open(s, all, l);
   } catch (_) {
     if (c.mounted) toast(c, 'تأكد من اتصال الشبكة', bad: true);
+  }
+}
+
+/// The page of a lesson or a series on the site: it opens for anyone, with the app or without it.
+String lessonLink(int src) => '$kApi/l/$src';
+String seriesLink(int sid) => '$kApi/s/$sid';
+
+String lessonName(Series s, Lesson l) => l.number != null ? '${s.name} - الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title);
+
+void shareLesson(Series s, Lesson l) => Share.share('${lessonName(s, l)}\n${s.who}\n${lessonLink(l.src)}');
+
+/// A small ring that says how much of the series can be heard inside the app.
+class AvailRing extends StatelessWidget {
+  final Series s;
+  final double size;
+  final double? known; // the true share, when the lessons themselves were counted
+  const AvailRing(this.s, {super.key, this.size = 36, this.known});
+  @override
+  Widget build(BuildContext context) {
+    final part = known ?? (s.n <= 0 ? 0.0 : (s.pub / s.n).clamp(0.0, 1.0));
+    final full = part >= 0.999, none = part <= 0;
+    final c = full ? kGreen : (none ? mutedOf(context) : toneOf(context));
+    final pc = (part * 100).round().clamp(none ? 0 : 1, full ? 100 : 99);
+    return Tooltip(
+      message: full ? 'كل دروسها في التطبيق' : (none ? 'تُضاف إلى التطبيق قريبًا' : 'في التطبيق $pc% من دروسها'),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          SizedBox(
+            width: size - 3,
+            height: size - 3,
+            child: CircularProgressIndicator(
+              value: full ? 1 : part,
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
+              color: c,
+              backgroundColor: c.withValues(alpha: isDark(context) ? 0.2 : 0.14),
+            ),
+          ),
+          full
+              ? Icon(CupertinoIcons.checkmark_alt, size: size * 0.46, color: c)
+              : none
+                  ? Icon(CupertinoIcons.clock, size: size * 0.42, color: c)
+                  : Text('$pc', style: TextStyle(fontSize: size * 0.31, fontWeight: FontWeight.w800, color: c, height: 1)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The round sign before a lesson, the same shape everywhere: it plays, it is heard, it is kept on the
+/// phone, or it is not in the app yet.
+class LessonDot extends StatelessWidget {
+  final bool playable, heard, on, kept;
+  final double? coming; // a download on its way
+  const LessonDot({super.key, required this.playable, this.heard = false, this.on = false, this.kept = false, this.coming});
+  @override
+  Widget build(BuildContext context) {
+    final tone = toneOf(context);
+    final c = !playable ? mutedOf(context) : (heard ? kGreen : tone);
+    return SizedBox(
+      width: 38,
+      height: 38,
+      child: Stack(alignment: Alignment.center, children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.withValues(alpha: isDark(context) ? 0.2 : 0.11)),
+          child: Center(
+            child: on
+                ? Bars(moving: Player.I.playing, color: tone)
+                : Icon(!playable ? CupertinoIcons.clock : (heard ? CupertinoIcons.checkmark_alt : CupertinoIcons.play_fill), size: !playable ? 18 : (heard ? 19 : 15), color: c),
+          ),
+        ),
+        if (coming != null)
+          SizedBox(width: 38, height: 38, child: CircularProgressIndicator(value: coming! < 0 ? null : coming, strokeWidth: 2.6, color: tone, strokeCap: StrokeCap.round)),
+        if (kept && coming == null)
+          PositionedDirectional(
+            end: 0,
+            bottom: 0,
+            child: Container(
+              width: 15,
+              height: 15,
+              decoration: BoxDecoration(color: kGreen, shape: BoxShape.circle, border: Border.all(color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white, width: 1.6)),
+              child: const Icon(CupertinoIcons.arrow_down, size: 9, color: Colors.white),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Keeps the lesson on the phone, and says how it went.
+Future<void> downloadLesson(BuildContext c, Series s, Lesson l) async {
+  if (Downloads.I.has(l.src)) {
+    toast(c, 'الدرس منزَّل في جوالك');
+    return;
+  }
+  toast(c, 'بدأ التنزيل');
+  final e = await Downloads.I.fetch(l, s);
+  if (!c.mounted) return;
+  if (e == null) {
+    toast(c, 'نُزِّل الدرس، وتجده في «التنزيلات»');
+  } else if (e.isNotEmpty) {
+    toast(c, e, bad: true);
+  }
+}
+
+/// Chooses a list for the lesson: «للاستماع لاحقًا», one of his own, or a new one.
+Future<void> chooseList(BuildContext c, Offset at, Series s, Lesson l) async {
+  final st = Store.I;
+  final v = await showGlassMenu<String>(c, at, [
+    for (final name in st.lists.keys) MenuItem(name, name, st.inList(name, l.src) ? CupertinoIcons.checkmark_alt : (name == Store.kLater ? CupertinoIcons.clock : CupertinoIcons.list_bullet)),
+    const MenuItem('+', 'قائمة جديدة', CupertinoIcons.add),
+  ]);
+  if (v == null || !c.mounted) return;
+  var name = v;
+  if (v == '+') {
+    final n = await askText(c, 'اسم القائمة', hint: 'مثل: دروس العقيدة');
+    if (n == null || n.trim().isEmpty || !c.mounted) return;
+    name = n.trim();
+    st.addList(name);
+  }
+  final on = st.toggleInList(name, l.src, l.sid, l.number, l.msg, lessonName(s, l));
+  if (c.mounted) toast(c, on ? 'أُضيف إلى «$name»' : 'أُزيل من «$name»');
+}
+
+/// Writes a note at a second of the lesson.
+Future<void> writeNote(BuildContext c, Series s, Lesson l, int pos) async {
+  final t = await askText(c, 'ملاحظة عند ${clock(pos)}', hint: 'اكتب الفائدة أو القاعدة');
+  if (t == null || t.trim().isEmpty) return;
+  Store.I.addNote(l.src, l.sid, l.number, l.msg, lessonName(s, l), pos, t);
+  if (c.mounted) toast(c, 'حُفظت في «ملاحظاتي»');
+}
+
+/// What can be done with a lesson, the same list wherever a lesson shows.
+Future<void> lessonMenu(BuildContext c, Offset at, Series s, Lesson l, {VoidCallback? onPlay}) async {
+  final fav = Store.I.favLessons.containsKey(l.src);
+  final kept = Downloads.I.has(l.src), coming = Downloads.I.busy.containsKey(l.src);
+  final v = await showGlassMenu<int>(c, at, [
+    if (onPlay != null && l.playable) const MenuItem(0, 'استماع', CupertinoIcons.play_fill),
+    if (l.playable && Downloads.I.can)
+      MenuItem(3, coming ? 'إيقاف التنزيل' : (kept ? 'حذف التنزيل' : 'تنزيل الدرس'), coming ? CupertinoIcons.xmark : (kept ? CupertinoIcons.trash : CupertinoIcons.arrow_down_circle)),
+    MenuItem(4, Store.I.inAnyList(l.src) ? 'تعديل القوائم' : 'إضافة إلى قائمة', CupertinoIcons.text_badge_plus),
+    MenuItem(1, fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة', fav ? CupertinoIcons.star_slash : CupertinoIcons.star),
+    const MenuItem(2, 'مشاركة الدرس', CupertinoIcons.share),
+  ]);
+  if (!c.mounted || v == null) return;
+  switch (v) {
+    case 0:
+      onPlay?.call();
+    case 1:
+      final on = Store.I.toggleLesson(l.src, l.sid, l.number, l.msg, lessonName(s, l));
+      toast(c, on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
+    case 2:
+      shareLesson(s, l);
+    case 3:
+      if (coming) {
+        Downloads.I.cancel(l.src);
+      } else if (kept) {
+        Downloads.I.remove(l.src);
+        toast(c, 'حُذف التنزيل');
+      } else {
+        downloadLesson(c, s, l);
+      }
+    case 4:
+      chooseList(c, at, s, l);
+  }
+}
+
+/// Plays a lesson known only by what was kept of it (a list, a note, a download): the series is
+/// brought first, so the lessons after it follow.
+Future<void> playKept(BuildContext c, int src, Map<String, dynamic> m, {int? at}) async {
+  final s = Library.I.byId[(m['sid'] as num).toInt()];
+  if (s == null) {
+    toast(c, 'هذه السلسلة لم تعد في القائمة.', bad: true);
+    return;
+  }
+  try {
+    final all = await Library.I.lessonsOfSeries(s.sid);
+    final l = all.firstWhere((x) => x.src == src, orElse: () => all.first);
+    if (!c.mounted) return;
+    if (l.src != src || !l.playable) {
+      toast(c, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
+      return;
+    }
+    await Player.I.open(s, all, l, at0: at);
+  } catch (_) {
+    // with no network, a lesson kept on the phone still plays alone
+    final f = Downloads.I.pathOf(src);
+    if (f != null) {
+      final l = Lesson(src, s.sid, (m['n'] as num?)?.toInt(), (m['m'] as num?)?.toInt() ?? 0, '${m['t'] ?? ''}');
+      await Player.I.open(s, [l], l, at0: at);
+    } else if (c.mounted) {
+      toast(c, 'تأكد من اتصال الشبكة', bad: true);
+    }
   }
 }

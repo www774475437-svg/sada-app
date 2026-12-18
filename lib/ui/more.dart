@@ -7,7 +7,11 @@ import '../data/api.dart';
 import '../services/account.dart';
 import '../services/store.dart';
 import 'dev_panel.dart';
-import 'favorites.dart';
+import '../services/downloads.dart';
+import '../services/notice.dart';
+import 'assistant.dart';
+import 'library_tab.dart';
+import 'messages.dart';
 import 'kit.dart';
 import 'parts.dart';
 import 'pages.dart';
@@ -62,7 +66,7 @@ class _MoreTabState extends State<MoreTab> {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     return ListenableBuilder(
-      listenable: Listenable.merge([Account.I, Store.I]),
+      listenable: Listenable.merge([Account.I, Store.I, Notice.I, Downloads.I]),
       builder: (context, _) {
         final a = Account.I;
         return ListView(
@@ -122,8 +126,33 @@ class _MoreTabState extends State<MoreTab> {
               ),
             ]),
 
-            GroupCard(title: 'مكتبتي', children: [
-              GroupTile(icon: CupertinoIcons.star_fill, title: 'المفضلة', onTap: () => push(context, const FavoritesPage())),
+            GroupCard(title: 'التواصل', children: [
+              GroupTile(
+                icon: CupertinoIcons.envelope_fill,
+                title: 'مراسلة الإدارة',
+                subtitle: 'اكتب سؤالك أو ملاحظتك، ويردّ عليك المشرفون',
+                onTap: () async {
+                  if (!await ensureAccount(context, why: 'سجّل الدخول لتكتب إلى الإدارة ويصلك ردّها.')) return;
+                  if (context.mounted) pushOver(context, ChatPage(uid: Account.I.uid, title: 'مراسلة الإدارة', asStaff: false));
+                },
+              ),
+              if (Notice.I.forumOpen || a.isStaff)
+                GroupTile(
+                  icon: CupertinoIcons.chat_bubble_2_fill,
+                  title: 'المنتدى',
+                  subtitle: Notice.I.forumOpen ? 'مجلس المتابعين: فوائد وأسئلة ونقاش بأدب' : 'مغلق الآن للمتابعين',
+                  onTap: () => pushOver(context, const ForumPage()),
+                ),
+              GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل المساعد', subtitle: 'يدلّك على الدرس بكلامك', onTap: () => pushOver(context, const AssistantPage())),
+            ]),
+
+            GroupCard(title: 'الاستماع', children: [
+              GroupTile(
+                icon: CupertinoIcons.arrow_down_circle_fill,
+                title: 'التنزيلات',
+                subtitle: Downloads.I.items.isEmpty ? 'ما تنزّله تسمعه بلا إنترنت' : '${lessonsOf(Downloads.I.items.length)} · ${Downloads.size(Downloads.I.bytes)}',
+                onTap: () => push(context, const DownloadsPage()),
+              ),
               GroupTile(
                 icon: CupertinoIcons.clock_fill,
                 title: 'مسح سجل الاستماع',
@@ -139,6 +168,7 @@ class _MoreTabState extends State<MoreTab> {
 
             if (a.isStaff)
               GroupCard(title: 'الإشراف', children: [
+                GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', subtitle: 'ما كتبوه إلى الإدارة، والردّ عليهم', onTap: () => push(context, const InboxPage())),
                 GroupTile(
                   icon: CupertinoIcons.cloud_upload_fill,
                   title: 'رفع صوتية إلى القناة',
@@ -172,7 +202,7 @@ class _MoreTabState extends State<MoreTab> {
                 icon: CupertinoIcons.share_solid,
                 title: 'شارك التطبيق',
                 subtitle: 'الدالّ على الخير كفاعله',
-                onTap: () => Share.share('تطبيق مؤسسة صدى السلفية: دروس المشايخ مرتبة شيخًا شيخًا وسلسلة سلسلة.\nhttps://t.me/$kSortedChannel'),
+                onTap: () => Share.share('تطبيق مؤسسة صدى السلفية: دروس المشايخ مرتبة شيخًا شيخًا وسلسلة سلسلة.\n$kApi/get'),
               ),
               GroupTile(icon: CupertinoIcons.chat_bubble_text_fill, title: 'تواصل مع المطوّر', subtitle: 'أبو عبد الرحمن الأثري', onTap: () => openLink(context, kDeveloperLink)),
               GroupTile(icon: CupertinoIcons.lock_shield_fill, title: 'سياسة الخصوصية', onTap: () => push(context, const PrivacyPage())),

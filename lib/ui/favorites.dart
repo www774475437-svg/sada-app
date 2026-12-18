@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/api.dart';
-import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
 import 'parts.dart';
@@ -19,22 +18,7 @@ class FavoritesPage extends StatefulWidget {
 class _FavoritesPageState extends State<FavoritesPage> {
   int _tab = 0;
 
-  Future<void> _playLesson(int src, Map<String, dynamic> m) async {
-    final s = Library.I.byId[(m['sid'] as num).toInt()];
-    if (s == null) return;
-    try {
-      final all = await Library.I.lessonsOfSeries(s.sid);
-      final l = all.firstWhere((x) => x.src == src, orElse: () => all.first);
-      if (!mounted) return;
-      if (!l.playable) {
-        toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
-      } else {
-        await Player.I.open(s, all, l);
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'تأكد من اتصال الشبكة', bad: true);
-    }
-  }
+  Future<void> _playLesson(int src, Map<String, dynamic> m) => playKept(context, src, m);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -58,7 +42,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 else
                   lessons.isEmpty
                       ? const SizedBox(height: 320, child: Nothing(CupertinoIcons.star, 'لم تضع النجمة على درس بعد.\nاضغط مطوّلًا على أي درس ثم اختر «إضافة إلى المفضلة».'))
-                      : RowsCard(indent: 62, children: [
+                      : RowsCard(indent: 64, children: [
                           for (final e in lessons)
                             InkWell(
                               onTap: () {
@@ -72,7 +56,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                               child: Padding(
                                 padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
                                 child: Row(children: [
-                                  SizedBox(width: 36, height: 36, child: Icon(CupertinoIcons.play_fill, size: 17, color: mutedOf(context))),
+                                  LessonDot(playable: true, heard: Store.I.heard.contains(e.key)),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text('${e.value['t'] ?? 'درس'}',

@@ -7,7 +7,8 @@ import '../services/notice.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'assistant.dart';
-import 'favorites.dart';
+import '../services/account.dart';
+import 'messages.dart';
 import 'kit.dart';
 import 'parts.dart';
 import 'search.dart';
@@ -103,17 +104,6 @@ class HomeTab extends StatelessWidget {
                 const SectionHead('القرآن الكريم'),
                 RowsCard(children: [for (final s in quran) SeriesTile(s)]),
               ],
-              const SizedBox(height: 18),
-              GroupCard(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                GroupTile(
-                  icon: CupertinoIcons.star_fill,
-                  title: 'المفضلة',
-                  subtitle: Store.I.favSeries.isEmpty && Store.I.favLessons.isEmpty
-                      ? 'ما تضع عليه النجمة تجده هنا'
-                      : [if (Store.I.favSeries.isNotEmpty) seriesOf(Store.I.favSeries.length), if (Store.I.favLessons.isNotEmpty) lessonsOf(Store.I.favLessons.length)].join(' · '),
-                  onTap: () => push(context, const FavoritesPage()),
-                ),
-              ]),
             ],
           ),
         );
@@ -145,6 +135,7 @@ class _Head extends StatelessWidget {
               const Text('صدى السلفية', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.3)),
             ]),
           ),
+          const _ForumDoor(),
         ]),
       );
 }
@@ -317,5 +308,31 @@ class _AskDoor extends StatelessWidget {
           ),
           Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
         ]),
+      );
+}
+
+/// The forum's button at the top of the first page: red while the forum is open for writing.
+class _ForumDoor extends StatelessWidget {
+  const _ForumDoor();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Notice.I, Account.I]),
+        builder: (context, _) {
+          final open = Notice.I.forumOpen;
+          if (!open && !Account.I.isStaff) return const SizedBox.shrink();
+          return Stack(clipBehavior: Clip.none, children: [
+            GlassCircle(CupertinoIcons.chat_bubble_2_fill, size: 46, color: open ? kRed : mutedOf(context), tip: 'المنتدى', onTap: () => pushOver(context, const ForumPage())),
+            if (open)
+              PositionedDirectional(
+                top: 1,
+                end: 1,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(color: kRed, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2)),
+                ),
+              ),
+          ]);
+        },
       );
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../data/api.dart';
+import '../services/downloads.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
@@ -109,7 +109,7 @@ class _PlayerSheetState extends State<_PlayerSheet> {
   Widget build(BuildContext context) {
     final dark = isDark(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([Player.I, Store.I]),
+      listenable: Listenable.merge([Player.I, Store.I, Downloads.I]),
       builder: (context, _) {
         final p = Player.I;
         final l = p.current;
@@ -125,6 +125,9 @@ class _PlayerSheetState extends State<_PlayerSheet> {
         final pos = (_drag ?? p.position.inSeconds.toDouble()).clamp(0.0, total <= 0 ? 0.0 : total);
         final fav = Store.I.favLessons.containsKey(l.src);
         final sleep = p.sleepAt;
+        final kept = Downloads.I.has(l.src);
+        final coming = Downloads.I.busy[l.src];
+        final notes = Store.I.notesOf(l.src).length;
         return Container(
           decoration: BoxDecoration(
             color: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
@@ -270,22 +273,46 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                   toast(context, now ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
                 },
               ),
+              _Chip(
+                icon: CupertinoIcons.share,
+                label: 'مشاركة',
+                onTap: () => shareLesson(s, l),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              _Chip(
+                icon: kept ? CupertinoIcons.checkmark_circle_fill : (coming != null ? CupertinoIcons.xmark : CupertinoIcons.arrow_down_circle),
+                label: kept ? 'منزَّل' : (coming != null ? (coming < 0 ? 'يُنزَّل' : '${(coming * 100).round()}%') : 'تنزيل'),
+                on: kept || coming != null,
+                onTap: () async {
+                  if (coming != null) {
+                    Downloads.I.cancel(l.src);
+                  } else if (kept) {
+                    if (await confirm(context, 'حذف التنزيل', 'يُحذف هذا الدرس من جوالك، ويبقى في التطبيق.', yes: 'حذف')) Downloads.I.remove(l.src);
+                  } else if (context.mounted) {
+                    downloadLesson(context, s, l);
+                  }
+                },
+              ),
+              _Chip(
+                icon: notes == 0 ? CupertinoIcons.pencil : CupertinoIcons.pencil_circle_fill,
+                label: notes == 0 ? 'ملاحظة' : 'ملاحظة ($notes)',
+                on: notes > 0,
+                onTap: () => writeNote(context, s, l, p.position.inSeconds),
+              ),
               Builder(
                 builder: (bctx) => _Chip(
-                  icon: CupertinoIcons.ellipsis,
-                  label: 'المزيد',
-                  onTap: () async {
+                  icon: CupertinoIcons.text_badge_plus,
+                  label: 'قائمة',
+                  on: Store.I.inAnyList(l.src),
+                  onTap: () {
                     final box = bctx.findRenderObject() as RenderBox;
-                    final v = await showGlassMenu<int>(context, box.localToGlobal(Offset(box.size.width / 2, 0)), const [
-                      MenuItem(1, 'مشاركة الدرس', CupertinoIcons.share),
-                      MenuItem(3, 'إيقاف وإغلاق', CupertinoIcons.stop_fill),
-                    ]);
-                    if (!context.mounted || v == null) return;
-                    if (v == 1) Share.share('${p.titleOf(l)}\n${s.who}\n${l.telegram}');
-                    if (v == 3) p.close();
+                    chooseList(context, box.localToGlobal(Offset(box.size.width / 2, 0)), s, l);
                   },
                 ),
               ),
+              _Chip(icon: CupertinoIcons.stop_fill, label: 'إغلاق', onTap: p.close),
             ]),
           ]),
         );

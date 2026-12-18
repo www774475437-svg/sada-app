@@ -26,7 +26,7 @@ class NavBar extends StatefulWidget {
   static const List<(IconData, String)> items = [
     (CupertinoIcons.house_fill, 'الرئيسية'),
     (CupertinoIcons.mic_fill, 'المشايخ'),
-    (CupertinoIcons.chat_bubble_2_fill, 'الرسائل'),
+    (CupertinoIcons.bookmark_fill, 'مكتبتي'),
     (CupertinoIcons.square_grid_2x2_fill, 'المزيد'),
   ];
 

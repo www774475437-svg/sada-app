@@ -120,7 +120,7 @@ class _SearchPageState extends State<SearchPage> {
               const Padding(padding: EdgeInsets.all(30), child: Waiting())
             else if (_lessons.isNotEmpty) ...[
               const SectionHead('الدروس'),
-              RowsCard(indent: 62, children: [
+              RowsCard(indent: 64, children: [
                 for (final l in _lessons)
                   InkWell(
                     onTap: () {
@@ -134,7 +134,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(children: [
-                        SizedBox(width: 36, height: 36, child: Icon(l.playable ? CupertinoIcons.play_fill : CupertinoIcons.clock, size: 17, color: mutedOf(context))),
+                        LessonDot(playable: l.playable),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

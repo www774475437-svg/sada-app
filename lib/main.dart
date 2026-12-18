@@ -5,11 +5,12 @@ import 'package:just_audio_background/just_audio_background.dart';
 
 import 'data/api.dart';
 import 'services/account.dart';
+import 'services/downloads.dart';
 import 'services/notice.dart';
 import 'services/store.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
-import 'ui/messages.dart';
+import 'ui/library_tab.dart';
 import 'ui/more.dart';
 import 'ui/nav.dart';
 import 'ui/parts.dart' show openLink;
@@ -23,6 +24,7 @@ const kSideload = bool.fromEnvironment('APK');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Store.I.load();
+  await Downloads.I.load();
   try {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.abualathari.sada.audio',
@@ -196,7 +198,7 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
           child: IndexedStack(index: _i, children: [
             HomeTab(onAllSheikhs: widget.onAllSheikhs, controller: _scroll[0]),
             SheikhsTab(controller: _scroll[1]),
-            MessagesTab(controller: _scroll[2]),
+            LibraryTab(controller: _scroll[2]),
             MoreTab(controller: _scroll[3]),
           ]),
         ),
