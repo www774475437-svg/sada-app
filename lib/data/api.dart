@@ -105,6 +105,9 @@ class Lesson {
   final String cap;
   late final String title, length, date;
 
+  /// Which piece of its lesson this is, when one lesson came as several recordings (0 when it is whole).
+  int part = 0;
+
   /// The Hijri day alone, as written with the lesson.
   String get day => date.split('–').first.split(' - ').first.trim();
   Lesson(this.src, this.sid, this.number, this.msg, this.cap) {
@@ -130,7 +133,7 @@ class Lesson {
 
   /// What to call it inside its own series: «الدرس 12», or its own title when it has no number.
   String label(String seriesName) {
-    if (number != null) return 'الدرس $number';
+    if (number != null) return part > 0 ? 'الدرس $number · الجزء $part' : 'الدرس $number';
     if (title.isEmpty) return 'درس';
     return title;
   }
@@ -227,6 +230,14 @@ class Library extends ChangeNotifier {
       for (final i in (m['items'] as List))
         Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')
     ];
+    final seen = <int, int>{};
+    for (final l in list) {
+      if (l.number != null) seen[l.number!] = (seen[l.number!] ?? 0) + 1;
+    }
+    final at = <int, int>{};
+    for (final l in list) {
+      if (l.number != null && seen[l.number!]! > 1) l.part = at[l.number!] = (at[l.number!] ?? 0) + 1;
+    }
     _lessons[sid] = list;
     return list;
   }

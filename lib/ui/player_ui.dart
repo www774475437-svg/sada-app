@@ -150,7 +150,7 @@ class _PlayerSheetState extends State<_PlayerSheet> {
               ),
             ),
             const SizedBox(height: 26),
-            Text(l.number != null ? 'الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title),
+            Text(l.number != null ? l.label(s.name) : (l.title.isEmpty ? s.name : l.title),
                 textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.45)),
             const SizedBox(height: 4),
             Text(s.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: inkOf(context).withValues(alpha: 0.8), height: 1.5)),

@@ -110,7 +110,7 @@ class Downloads extends ChangeNotifier {
         'sid': s.sid,
         'n': l.number,
         'm': l.msg,
-        't': l.number != null ? '${s.name} - الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title),
+        't': l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title),
         'who': s.who,
         'size': got,
         'file': name,

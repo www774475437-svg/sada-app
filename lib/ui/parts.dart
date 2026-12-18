@@ -320,7 +320,7 @@ Future<void> resumeRecent(BuildContext c, Map<String, dynamic> r) async {
 String lessonLink(int src) => '$kApi/l/$src';
 String seriesLink(int sid) => '$kApi/s/$sid';
 
-String lessonName(Series s, Lesson l) => l.number != null ? '${s.name} - الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title);
+String lessonName(Series s, Lesson l) => l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title);
 
 void shareLesson(Series s, Lesson l) => Share.share('${lessonName(s, l)}\n${s.who}\n${lessonLink(l.src)}');
 

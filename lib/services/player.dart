@@ -34,7 +34,7 @@ class Player extends ChangeNotifier {
   String titleOf(Lesson l) {
     final s = series;
     if (s == null) return l.title.isEmpty ? 'درس' : l.title;
-    return l.number != null ? '${s.name} - الدرس ${l.number}' : (l.title.isEmpty ? s.name : l.title);
+    return l.number != null ? '${s.name} - ${l.label(s.name)}' : (l.title.isEmpty ? s.name : l.title);
   }
 
   void _start() {
