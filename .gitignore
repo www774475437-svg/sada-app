@@ -8,3 +8,7 @@ web/
 *.iml
 .idea/
 assets/images/logo_src.jpg
+test/
+sada.iml
+signing/
+*.jks
