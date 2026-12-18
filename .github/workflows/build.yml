@@ -29,21 +29,46 @@ jobs:
           cache: true
       - name: Create Android platform files
         run: flutter create --org com.abualathari --project-name sada --platforms android .
-      - name: Patch Android (name, player, icon)
+      # the signing key is made once on the build machine and kept hidden there; it is never in the code
+      - name: Restore the signing key
+        id: keycache
+        uses: actions/cache@v4
+        with:
+          path: ~/.sada-key
+          key: sada-signing-key-v1
+      - name: Create the signing key if missing
+        if: steps.keycache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.sada-key
+          PASS=$(openssl rand -hex 16)
+          echo -n "$PASS" > ~/.sada-key/pass
+          keytool -genkeypair -keystore ~/.sada-key/release.jks -storepass "$PASS" -keypass "$PASS" \
+            -alias sada -keyalg RSA -keysize 2048 -validity 12000 \
+            -dname "CN=Abu Abdulrahman Al-Athari, O=Sada Salafia, C=US"
+      - name: Patch Android (name, player, icon, signing)
         run: |
           pip install -q pillow
-          python3 tool/patch_android.py
+          export KEY_PATH=$HOME/.sada-key/release.jks
+          export KEY_PASS=$(cat ~/.sada-key/pass)
+          python3 tool/patch_android.py | grep -v "storePassword"
+          keytool -list -v -keystore $KEY_PATH -storepass "$KEY_PASS" | grep -E "SHA1:|SHA256:"
       - run: flutter pub get
       - name: Check the code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - name: Build APK (trial signing until the release key is set)
+      - name: Build APK (the copy installed from a file)
         run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk sada.apk
+      - name: Build the bundle for Google Play
+        run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+      - name: Rename
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk sada.apk
+          cp build/app/outputs/bundle/release/app-release.aab sada-${{ github.run_number }}.aab
       - name: Publish as latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: صدى السلفية - نسخة ${{ github.run_number }}
           make_latest: true
-          files: sada.apk
+          files: |
+            sada.apk
+            sada-${{ github.run_number }}.aab
