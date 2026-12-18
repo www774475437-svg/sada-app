@@ -145,6 +145,48 @@ class _DevPanelState extends State<DevPanel> {
               ),
             ),
           ]),
+          ListenableBuilder(
+            listenable: Notice.I,
+            builder: (context, _) => GroupCard(title: 'نسخة أندرويد خارج المتجر', children: [
+              GroupTile(
+                icon: CupertinoIcons.stop_circle_fill,
+                color: kRed,
+                title: 'إيقاف نسخة الملف APK',
+                subtitle: Notice.I.apkStop ? 'موقوفة الآن: لا يفتح فيها إلا صفحة الانتقال' : 'تعمل الآن',
+                trailing: Switch(
+                  value: Notice.I.apkStop,
+                  onChanged: (v) async {
+                    if (v && !await confirm(context, 'إيقاف نسخة APK', 'كل من ثبّت التطبيق من الملف لن يفتح عنده إلا صفحة تطلب منه حذفه وتنزيله من المتجر. نسخة الآيفون ونسخة المتجر لا تتأثران.', yes: 'أوقفها', danger: true)) return;
+                    try {
+                      await Account.I.db.collection('meta').doc('notice').set({'apkStop': v}, SetOptions(merge: true));
+                      staffLog('نسخة APK', v ? 'أُوقفت' : 'أُعيد تشغيلها');
+                    } catch (_) {
+                      if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                    }
+                  },
+                ),
+              ),
+              GroupTile(
+                icon: CupertinoIcons.link,
+                title: 'رابط التطبيق في جوجل بلاي',
+                subtitle: Notice.I.apkPlay.isEmpty ? 'لم يوضع بعد' : Notice.I.apkPlay,
+                onTap: () async {
+                  final v = await askText(context, 'رابط جوجل بلاي', initial: Notice.I.apkPlay, hint: 'https://play.google.com/store/apps/details?id=...');
+                  if (v == null) return;
+                  if (v.isNotEmpty && !v.startsWith('https://play.google.com/')) {
+                    if (context.mounted) toast(context, 'الرابط يجب أن يبدأ بـ https://play.google.com/', bad: true);
+                    return;
+                  }
+                  try {
+                    await Account.I.db.collection('meta').doc('notice').set({'apkPlay': v}, SetOptions(merge: true));
+                    if (context.mounted) toast(context, 'حُفظ الرابط');
+                  } catch (_) {
+                    if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                  }
+                },
+              ),
+            ]),
+          ),
           GroupCard(title: 'المتابعة', children: [
             GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'إحصائيات المكتبة والاستماع', onTap: () => push(context, const StatsPage())),
             GroupTile(icon: CupertinoIcons.list_bullet, title: 'سجل المشرفين', subtitle: 'ما فعله كل مشرف ومتى', onTap: () => push(context, const _LogPage())),

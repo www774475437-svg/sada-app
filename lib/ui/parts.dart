@@ -74,23 +74,46 @@ class Sheet extends StatelessWidget {
   }
 }
 
-/// The square that stands for a series: its first letters on a calm tone of its own.
+/// The square that stands for a series: a plain tile like the rows of the iPhone's settings, with a
+/// sign and a colour taken from what the series is about, so a list of them does not look all alike.
 class SeriesMark extends StatelessWidget {
   final Series s;
   final double size;
   const SeriesMark(this.s, {super.key, this.size = 54});
-  static const _tones = [0xFF8A5E24, 0xFF26386B, 0xFF7A2F3E, 0xFF1F6F78, 0xFF5B4A8A, 0xFF4F5B66, 0xFF3E7C6B, 0xFFA8605B];
+
+  static const _kinds = <(List<String>, IconData, int)>[
+    (['المصحف', 'تلاو', 'ختم', 'مرتل'], CupertinoIcons.bookmark_fill, 0xFF34A56F),
+    (['تجويد', 'روايه', 'القراءات', 'ضبط', 'الجزريه', 'تحفه الاطفال'], CupertinoIcons.textformat_abc, 0xFF30B0C7),
+    (['تفسير', 'التنزيل', 'سوره', 'علوم القران', 'التبيان'], CupertinoIcons.text_quote, 0xFF5856D6),
+    (['صحيح', 'حديث', 'بلوغ', 'رياض', 'الاربعين', 'مسند', 'سنن', 'عمده الاحكام', 'مصطلح', 'الجرح', 'البيقونيه', 'نخبه'], CupertinoIcons.doc_text_fill, 0xFFFF9500),
+    (['توحيد', 'عقيد', 'الاصول الثلاثه', 'الواسطيه', 'السنه', 'الايمان', 'كشف الشبهات', 'لمعه', 'الطحاويه', 'القواعد الاربع'], CupertinoIcons.shield_fill, 0xFF007AFF),
+    (['فقه', 'الصلاه', 'الصيام', 'الزكاه', 'الحج', 'الطهاره', 'زاد', 'الدرر البهيه', 'البيوع', 'النكاح', 'المواريث', 'الفرائض', 'احكام'], CupertinoIcons.square_list_fill, 0xFF8E6B3A),
+    (['نحو', 'الاجروميه', 'الفيه', 'صرف', 'بلاغه', 'اللغه', 'قطر الندي', 'ملحه', 'الاعراب', 'املاء'], CupertinoIcons.textformat, 0xFFAF52DE),
+    (['سيره', 'تاريخ', 'قصص', 'الصحابه', 'تراجم', 'البدايه'], CupertinoIcons.clock_fill, 0xFFA2845E),
+    (['خطب', 'خطبه', 'الجمعه', 'العيد'], CupertinoIcons.speaker_2_fill, 0xFFFF3B30),
+    (['فتاو', 'اسئله', 'اجوبه', 'سؤال'], CupertinoIcons.question_circle_fill, 0xFF32ADE6),
+    (['محاضر', 'كلمه', 'كلمات', 'نصيحه', 'نصائح', 'موعظه', 'مواعظ', 'لقاء', 'وصايا'], CupertinoIcons.lightbulb_fill, 0xFFFFB300),
+    (['اداب', 'اخلاق', 'تزكيه', 'الرقائق', 'الزهد', 'حليه طالب'], CupertinoIcons.leaf_arrow_circlepath, 0xFF30A46C),
+    (['شعر', 'قصيده', 'منظومه', 'نونيه', 'لاميه', 'متن'], CupertinoIcons.pencil_outline, 0xFF636E7B),
+  ];
+  static const _plain = [0xFF8E8E93, 0xFF636E7B, 0xFF7A6652, 0xFF5E7A8A];
+
+  (IconData, Color) get _look {
+    if (s.isQuran && !_kinds.skip(1).any((k) => k.$1.any(s.key.contains))) return (_kinds[0].$2, Color(_kinds[0].$3));
+    for (final k in _kinds) {
+      if (k.$1.any(s.key.contains)) return (k.$2, Color(k.$3));
+    }
+    return (CupertinoIcons.headphones, Color(_plain[s.sid % _plain.length]));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = Color(_tones[s.sid % _tones.length]);
+    final l = _look;
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color.lerp(c, Colors.white, 0.22)!, c]),
-      ),
-      child: Icon(s.isQuran ? CupertinoIcons.book_fill : CupertinoIcons.waveform, color: Colors.white.withValues(alpha: 0.95), size: size * 0.46),
+      decoration: BoxDecoration(color: l.$2, borderRadius: BorderRadius.circular(size * 0.27)),
+      child: Icon(l.$1, color: Colors.white, size: size * 0.52),
     );
   }
 }

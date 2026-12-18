@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../data/api.dart';
 import '../services/player.dart';
+import 'assistant.dart';
 import 'kit.dart';
 import 'parts.dart';
 import 'series_page.dart';
@@ -87,6 +88,20 @@ class _SearchPageState extends State<SearchPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: SearchPill(controller: _q, hint: 'شيخ، سلسلة، أو عنوان درس', onChanged: _changed),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Sheet(
+              margin: EdgeInsets.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => pushOver(context, AssistantPage(first: q.length >= 3 ? q : '')),
+              child: Row(children: [
+                const IconSquare(CupertinoIcons.lightbulb_fill, color: Color(0xFFFFB300), size: 38),
+                const SizedBox(width: 12),
+                Expanded(child: Text(q.length >= 3 ? 'اسأل المساعد عن «$q»' : 'اسأل المساعد بكلامك', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+              ]),
+            ),
           ),
           if (q.length < 2)
             const SizedBox(height: 320, child: Nothing(CupertinoIcons.search, 'اكتب اسم شيخ أو كتاب أو موضوع.'))

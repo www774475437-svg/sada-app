@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../services/notice.dart';
 import '../services/player.dart';
 import '../services/store.dart';
+import 'assistant.dart';
 import 'favorites.dart';
 import 'kit.dart';
 import 'parts.dart';
@@ -49,6 +50,10 @@ class HomeTab extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                 child: _SearchDoor(onTap: () => push(context, const SearchPage())),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _AskDoor(onTap: () => pushOver(context, const AssistantPage())),
               ),
               if (notice.isNotEmpty && !Notice.I.closed)
                 Padding(
@@ -290,4 +295,27 @@ class _Resume extends StatelessWidget {
       },
     );
   }
+}
+
+/// The door to the assistant, under the search.
+class _AskDoor extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AskDoor({required this.onTap});
+  @override
+  Widget build(BuildContext context) => Sheet(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: onTap,
+        child: Row(children: [
+          const IconSquare(CupertinoIcons.lightbulb_fill, color: Color(0xFFFFB300), size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('اسأل المساعد', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.4)),
+              Text('اكتب طلبك بكلامك، ويدلّك على الدرس', style: TextStyle(fontSize: 12.5, color: mutedOf(context))),
+            ]),
+          ),
+          Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+        ]),
+      );
 }

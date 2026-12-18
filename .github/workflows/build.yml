@@ -37,7 +37,7 @@ jobs:
       - name: Check the code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - name: Build APK (trial signing until the release key is set)
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk sada.apk
       - name: Publish as latest release

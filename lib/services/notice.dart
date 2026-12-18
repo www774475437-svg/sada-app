@@ -13,6 +13,10 @@ class Notice extends ChangeNotifier {
   String text = '';
   int stamp = 0;
   bool forumOpen = true;
+
+  /// The copy installed from a file, outside the stores: the developer may stop it and send its people to the store.
+  bool apkStop = false;
+  String apkPlay = '';
   int _closedStamp = 0;
   StreamSubscription? _sub;
 
@@ -31,6 +35,8 @@ class Notice extends ChangeNotifier {
       text = '${m['text'] ?? ''}';
       stamp = (m['stamp'] as num?)?.toInt() ?? 0;
       forumOpen = m['forum'] != false;
+      apkStop = m['apkStop'] == true;
+      apkPlay = '${m['apkPlay'] ?? ''}';
       p.setString('notice_text', text);
       p.setInt('notice_stamp', stamp);
       notifyListeners();
