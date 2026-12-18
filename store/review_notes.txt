@@ -1,0 +1,17 @@
+Sada Salafia is the official app of the Sada Salafia Foundation (مؤسسة صدى السلفية), a non-profit Islamic educational audio archive. The developer built it for the foundation. All audio lessons in the app are the foundation's own recordings of its teachers' public lessons, already published by the foundation on its public channel; the app plays them from the foundation's own server.
+
+NO ACCOUNT IS NEEDED to use the app: browsing, searching, listening, downloading, lists and notes all work without signing in.
+
+Signing in (Sign in with Apple, or Google) is optional and only needed to write to the administration or to post in the forum.
+
+User-generated content (the forum, opened from the chat button at the top of the first page):
+- Before the first post the user must accept the forum's rules, which forbid objectionable content.
+- Long-press any post: «إبلاغ عن المشاركة» reports it to the moderators; «حجب هذا الكاتب» blocks that writer so his posts disappear at once for this user.
+- Moderators (the foundation's staff) review reports within 24 hours, delete offending posts and stop their writers.
+- The forum can be closed entirely by the foundation at any time.
+
+Account deletion: «المزيد» (last tab) → «حذف الحساب» at the bottom of the page. It deletes the account and its messages permanently.
+
+The assistant («اسأل المساعد») only points the user to lessons in the archive; it does not give religious rulings.
+
+The app has no ads, no purchases and no tracking.

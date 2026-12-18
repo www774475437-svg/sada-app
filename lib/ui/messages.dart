@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../services/account.dart';
 import '../services/notice.dart';
+import '../services/store.dart';
 import 'kit.dart';
 import 'parts.dart';
 import 'sign_in.dart';
@@ -377,6 +378,12 @@ class InboxPage extends StatelessWidget {
       );
 }
 
+const kForumRules = 'المنتدى مجلس علم وأدب. بمشاركتك توافق على:\n'
+    '• ألا تكتب سبًّا ولا تجريحًا ولا كلامًا فاحشًا ولا ما يسيء إلى أحد.\n'
+    '• ألا تنشر روابط ولا إعلانات ولا أرقام هواتف.\n'
+    '• أن ما يخالف ذلك يحذفه المشرفون، ويُمنع صاحبه من الكتابة.\n'
+    'ومن رأى مشاركة مخالفة فليضغط عليها مطوّلًا ثم «إبلاغ»، وله أن يحجب كاتبها. يراجع المشرفون البلاغات خلال 24 ساعة.';
+
 /// The forum: one page where the followers write, each with his name. A supervisor may remove a post;
 /// anyone may report one.
 class ForumPage extends StatefulWidget {
@@ -401,6 +408,11 @@ class _ForumPageState extends State<ForumPage> {
     if (t.isEmpty || _sending) return;
     if (!await ensureAccount(context, why: 'سجّل الدخول لتكتب في المنتدى باسمك.')) return;
     if (!mounted) return;
+    if (!Store.I.forumOk) {
+      if (!await confirm(context, 'آداب المنتدى', kForumRules, yes: 'أوافق')) return;
+      Store.I.agreeForum();
+      if (!mounted) return;
+    }
     if (t.length > 1500) {
       toast(context, 'المشاركة طويلة. اختصرها.', bad: true);
       return;
@@ -427,6 +439,7 @@ class _ForumPageState extends State<ForumPage> {
     final v = await showGlassMenu<int>(context, at, [
       const MenuItem(1, 'نسخ', CupertinoIcons.doc_on_doc),
       if (!mine) const MenuItem(2, 'إبلاغ عن المشاركة', CupertinoIcons.flag),
+      if (!mine && !a.isStaff) const MenuItem(4, 'حجب هذا الكاتب', CupertinoIcons.eye_slash),
       if (mine || a.isStaff) const MenuItem(3, 'حذف', CupertinoIcons.trash, kRed),
     ]);
     if (!mounted || v == null) return;
@@ -441,6 +454,12 @@ class _ForumPageState extends State<ForumPage> {
       } catch (_) {
         if (mounted) toast(context, 'تعذّر الإرسال.', bad: true);
       }
+    } else if (v == 4) {
+      final uid = '${d.data()['uid'] ?? ''}';
+      if (uid.isEmpty) return;
+      if (!await confirm(context, 'حجب الكاتب', 'لن ترى مشاركات «${d.data()['n'] ?? ''}» في المنتدى بعد الآن. ترفع الحجب متى شئت من أعلى المنتدى.', yes: 'حجب')) return;
+      Store.I.block(uid, true);
+      if (mounted) toast(context, 'حُجب الكاتب');
     } else if (v == 3) {
       if (!await confirm(context, 'حذف المشاركة', 'تُحذف هذه المشاركة من المنتدى نهائيًا.', yes: 'حذف', danger: true)) return;
       try {
@@ -454,11 +473,34 @@ class _ForumPageState extends State<ForumPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Notice.I, Account.I]),
+      listenable: Listenable.merge([Notice.I, Account.I, Store.I]),
       builder: (context, _) {
         final open = Notice.I.forumOpen || Account.I.isStaff;
         return Scaffold(
-          appBar: AppBar(title: const Text('المنتدى')),
+          appBar: AppBar(title: const Text('المنتدى'), actions: [
+            Builder(
+              builder: (bctx) => IconButton(
+                icon: const Icon(CupertinoIcons.ellipsis_circle),
+                onPressed: () async {
+                  final box = bctx.findRenderObject() as RenderBox;
+                  final n = Store.I.blocked.length;
+                  final v = await showGlassMenu<int>(context, box.localToGlobal(Offset(box.size.width / 2, box.size.height)), [
+                    const MenuItem(1, 'آداب المنتدى', CupertinoIcons.doc_text),
+                    if (n > 0) MenuItem(2, 'رفع الحجب عمّن حجبتهم ($n)', CupertinoIcons.eye),
+                  ]);
+                  if (!context.mounted || v == null) return;
+                  if (v == 1) {
+                    await confirm(context, 'آداب المنتدى', kForumRules, yes: 'حسنًا');
+                  } else if (await confirm(context, 'رفع الحجب', 'تعود مشاركات من حجبتهم إلى الظهور عندك.', yes: 'رفع الحجب')) {
+                    for (final u in Store.I.blocked.toList()) {
+                      Store.I.block(u, false);
+                    }
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+          ]),
           body: FutureBuilder<void>(
             future: Account.I.init(),
             builder: (context, ready) {
@@ -471,7 +513,7 @@ class _ForumPageState extends State<ForumPage> {
                     builder: (context, snap) {
                       if (snap.hasError) return const Waiting(failed: true, words: 'تعذّر فتح المنتدى.');
                       if (!snap.hasData) return const Waiting();
-                      final docs = snap.data!.docs;
+                      final docs = snap.data!.docs.where((d) => !Store.I.blocked.contains('${d.data()['uid'] ?? ''}')).toList();
                       if (docs.isEmpty) return const Nothing(CupertinoIcons.chat_bubble_2, 'لا مشاركات بعد.\nكن أول من يكتب.');
                       return ListView.builder(
                         reverse: true,

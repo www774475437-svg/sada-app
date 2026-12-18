@@ -86,12 +86,12 @@ class SeriesMark extends StatelessWidget {
 
   static const _kinds = <(List<String>, IconData, int)>[
     (['المصحف', 'تلاو', 'ختم', 'مرتل'], CupertinoIcons.bookmark_fill, 0xFF34A56F),
-    (['تجويد', 'روايه', 'القراءات', 'ضبط', 'الجزريه', 'تحفه الاطفال'], CupertinoIcons.textformat_abc, 0xFF30B0C7),
+    (['تجويد', 'روايه', 'القراءات', 'ضبط', 'الجزريه', 'تحفه الاطفال'], CupertinoIcons.waveform, 0xFF30B0C7),
     (['تفسير', 'التنزيل', 'سوره', 'علوم القران', 'التبيان'], CupertinoIcons.text_quote, 0xFF5856D6),
     (['صحيح', 'حديث', 'بلوغ', 'رياض', 'الاربعين', 'مسند', 'سنن', 'عمده الاحكام', 'مصطلح', 'الجرح', 'البيقونيه', 'نخبه'], CupertinoIcons.doc_text_fill, 0xFFFF9500),
     (['توحيد', 'عقيد', 'الاصول الثلاثه', 'الواسطيه', 'السنه', 'الايمان', 'كشف الشبهات', 'لمعه', 'الطحاويه', 'القواعد الاربع'], CupertinoIcons.shield_fill, 0xFF007AFF),
     (['فقه', 'الصلاه', 'الصيام', 'الزكاه', 'الحج', 'الطهاره', 'زاد', 'الدرر البهيه', 'البيوع', 'النكاح', 'المواريث', 'الفرائض', 'احكام'], CupertinoIcons.square_list_fill, 0xFF8E6B3A),
-    (['نحو', 'الاجروميه', 'الفيه', 'صرف', 'بلاغه', 'اللغه', 'قطر الندي', 'ملحه', 'الاعراب', 'املاء'], CupertinoIcons.textformat, 0xFFAF52DE),
+    (['نحو', 'الاجروميه', 'الفيه', 'صرف', 'بلاغه', 'اللغه', 'قطر الندي', 'ملحه', 'الاعراب', 'املاء'], CupertinoIcons.text_alignright, 0xFFAF52DE),
     (['سيره', 'تاريخ', 'قصص', 'الصحابه', 'تراجم', 'البدايه'], CupertinoIcons.clock_fill, 0xFFA2845E),
     (['خطب', 'خطبه', 'الجمعه', 'العيد'], CupertinoIcons.speaker_2_fill, 0xFFFF3B30),
     (['فتاو', 'اسئله', 'اجوبه', 'سؤال'], CupertinoIcons.question_circle_fill, 0xFF32ADE6),

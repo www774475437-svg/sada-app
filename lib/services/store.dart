@@ -16,6 +16,8 @@ class Store extends ChangeNotifier {
   List<Map<String, dynamic>> recent = []; // {sid, src, pos, at}
   final Map<int, int> places = {}; // src → second he stopped at
   double speed = 1;
+  final Set<String> blocked = {}; // writers he chose not to see in the forum
+  bool forumOk = false; // he read the forum's manners and agreed
 
   /// His own lists of lessons: the first is always there, the rest he names himself.
   static const kLater = 'للاستماع لاحقًا';
@@ -27,6 +29,8 @@ class Store extends ChangeNotifier {
     _p = await SharedPreferences.getInstance();
     themeMode = _p.getInt('theme') ?? 0;
     speed = _p.getDouble('speed') ?? 1;
+    blocked.addAll(_p.getStringList('blocked') ?? const []);
+    forumOk = _p.getBool('forum_ok') ?? false;
     favSeries.addAll((_p.getStringList('fav_series') ?? const []).map(int.parse));
     heard.addAll((_p.getStringList('heard') ?? const []).map(int.parse));
     try {
@@ -121,6 +125,21 @@ class Store extends ChangeNotifier {
     themeMode = m;
     _p.setInt('theme', m);
     notifyListeners();
+  }
+
+  void block(String uid, bool on) {
+    if (on) {
+      blocked.add(uid);
+    } else {
+      blocked.remove(uid);
+    }
+    _p.setStringList('blocked', blocked.toList());
+    notifyListeners();
+  }
+
+  void agreeForum() {
+    forumOk = true;
+    _p.setBool('forum_ok', true);
   }
 
   void setSpeed(double s) {
