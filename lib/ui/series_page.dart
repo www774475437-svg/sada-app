@@ -40,7 +40,7 @@ class _SeriesPageState extends State<SeriesPage> {
 
   void _play(Lesson l) {
     if (!l.playable) {
-      openLink(context, l.telegram);
+      toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       return;
     }
     final p = Player.I;
@@ -56,7 +56,7 @@ class _SeriesPageState extends State<SeriesPage> {
     if (all == null) return;
     final can = all.where((l) => l.playable).toList();
     if (can.isEmpty) {
-      toast(context, 'دروس هذه السلسلة تُفتح في تيليجرام.', bad: true);
+      toast(context, 'دروس هذه السلسلة تُضاف إلى التطبيق قريبًا.', bad: true);
       return;
     }
     // where he stopped in this series, or its first lesson he has not finished
@@ -74,7 +74,6 @@ class _SeriesPageState extends State<SeriesPage> {
     final v = await showGlassMenu<int>(context, at, [
       MenuItem(1, fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة', fav ? CupertinoIcons.star_slash : CupertinoIcons.star),
       const MenuItem(2, 'مشاركة الدرس', CupertinoIcons.share),
-      const MenuItem(3, 'فتح في تيليجرام', CupertinoIcons.paperplane),
     ]);
     if (!mounted || v == null) return;
     if (v == 1) {
@@ -82,8 +81,6 @@ class _SeriesPageState extends State<SeriesPage> {
       toast(context, on ? 'أُضيف إلى المفضلة' : 'أُزيل من المفضلة');
     } else if (v == 2) {
       Share.share('${l.number != null ? '${widget.s.name} - الدرس ${l.number}' : l.title}\n${widget.s.who}\n${l.telegram}');
-    } else {
-      openLink(context, l.telegram);
     }
   }
 
@@ -163,7 +160,7 @@ class _SeriesPageState extends State<SeriesPage> {
                 if (all.any((l) => !l.playable))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Text('الدروس التي عليها علامة تيليجرام لم تُرتَّب بعد، وتُفتح من قناة المؤسسة.',
+                    child: Text('الدروس التي عليها علامة الساعة تُضاف إلى التطبيق قريبًا.',
                         style: TextStyle(fontSize: 12.5, height: 1.6, color: mutedOf(context))),
                   ),
                 const SizedBox(height: 10),
@@ -204,7 +201,7 @@ class _SeriesPageState extends State<SeriesPage> {
                 child: on
                     ? Bars(moving: Player.I.playing, color: tone)
                     : !l.playable
-                        ? Icon(CupertinoIcons.paperplane, size: 19, color: mutedOf(context))
+                        ? Icon(CupertinoIcons.clock, size: 19, color: mutedOf(context))
                         : heard
                             ? const Icon(CupertinoIcons.checkmark_alt, size: 20, color: kGreen)
                             : Icon(CupertinoIcons.play_fill, size: 17, color: mutedOf(context)),

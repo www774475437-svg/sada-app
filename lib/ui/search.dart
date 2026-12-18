@@ -62,7 +62,7 @@ class _SearchPageState extends State<SearchPage> {
     final s = Library.I.byId[l.sid];
     if (s == null) return;
     if (!l.playable) {
-      openLink(context, l.telegram);
+      toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       return;
     }
     try {
@@ -134,7 +134,7 @@ class _SearchPageState extends State<SearchPage> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: Row(children: [
-                        SizedBox(width: 36, height: 36, child: Icon(l.playable ? CupertinoIcons.play_fill : CupertinoIcons.paperplane, size: 17, color: mutedOf(context))),
+                        SizedBox(width: 36, height: 36, child: Icon(l.playable ? CupertinoIcons.play_fill : CupertinoIcons.clock, size: 17, color: mutedOf(context))),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

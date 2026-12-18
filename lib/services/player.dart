@@ -79,7 +79,7 @@ class Player extends ChangeNotifier {
   }
 
   void _failed() {
-    problem = 'تعذّر تشغيل هذا الدرس. يمكنك فتحه في تيليجرام.';
+    problem = 'تعذّر تشغيل هذا الدرس الآن. جرّب درسًا آخر أو عُد إليه بعد قليل.';
     waiting = false;
     playing = false;
     notifyListeners();

@@ -278,12 +278,10 @@ class _PlayerSheetState extends State<_PlayerSheet> {
                     final box = bctx.findRenderObject() as RenderBox;
                     final v = await showGlassMenu<int>(context, box.localToGlobal(Offset(box.size.width / 2, 0)), const [
                       MenuItem(1, 'مشاركة الدرس', CupertinoIcons.share),
-                      MenuItem(2, 'فتح في تيليجرام', CupertinoIcons.paperplane),
                       MenuItem(3, 'إيقاف وإغلاق', CupertinoIcons.stop_fill),
                     ]);
                     if (!context.mounted || v == null) return;
                     if (v == 1) Share.share('${p.titleOf(l)}\n${s.who}\n${l.telegram}');
-                    if (v == 2) openLink(context, l.telegram);
                     if (v == 3) p.close();
                   },
                 ),

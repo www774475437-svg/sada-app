@@ -27,7 +27,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
       final l = all.firstWhere((x) => x.src == src, orElse: () => all.first);
       if (!mounted) return;
       if (!l.playable) {
-        openLink(context, l.telegram);
+        toast(context, 'هذا الدرس يُضاف إلى التطبيق قريبًا.');
       } else {
         await Player.I.open(s, all, l);
       }
