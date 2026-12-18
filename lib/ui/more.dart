@@ -1,0 +1,196 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../data/api.dart';
+import '../services/account.dart';
+import '../services/store.dart';
+import 'dev_panel.dart';
+import 'favorites.dart';
+import 'kit.dart';
+import 'parts.dart';
+import 'pages.dart';
+import 'sign_in.dart';
+import 'staff.dart';
+
+const kVersion = String.fromEnvironment('BUILD', defaultValue: '1');
+const kDeveloperLink = 'https://t.me/alhsaar4';
+
+/// The last tab: the account, the look, the supervisors' work, and what the app is.
+class MoreTab extends StatefulWidget {
+  final ScrollController controller;
+  const MoreTab({super.key, required this.controller});
+  @override
+  State<MoreTab> createState() => _MoreTabState();
+}
+
+class _MoreTabState extends State<MoreTab> {
+  int _taps = 0;
+  DateTime _lastTap = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Fifteen touches on the version open the developer's panel, for the developer's account alone.
+  Future<void> _versionTap() async {
+    final now = DateTime.now();
+    if (now.difference(_lastTap).inSeconds > 3) _taps = 0;
+    _lastTap = now;
+    _taps++;
+    if (_taps < 15) return;
+    _taps = 0;
+    HapticFeedback.mediumImpact();
+    await Account.I.init();
+    if (!mounted) return;
+    if (!Account.I.signedIn) {
+      await ensureAccount(context, why: 'خانة المطوّر تُفتح بحساب المطوّر.');
+      if (!mounted) return;
+    }
+    if (Account.I.isDev) {
+      push(context, const DevPanel());
+    } else {
+      toast(context, 'هذه الخانة لحساب المطوّر فقط.', bad: true);
+    }
+  }
+
+  Future<void> _delete() async {
+    if (!await confirm(context, 'حذف الحساب', 'يُحذف حسابك واسمك ورسائلك إلى الإدارة نهائيًا، ولا يمكن التراجع. مفضلتك تبقى في جهازك.', yes: 'حذف الحساب', danger: true)) return;
+    final e = await Account.I.deleteForever();
+    if (!mounted) return;
+    toast(context, e == null ? 'حُذف الحساب' : (e.isEmpty ? 'لم يكتمل الحذف.' : e), bad: e != null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return ListenableBuilder(
+      listenable: Listenable.merge([Account.I, Store.I]),
+      builder: (context, _) {
+        final a = Account.I;
+        return ListView(
+          controller: widget.controller,
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
+          children: [
+            const PageHead(title: 'المزيد'),
+            // the account
+            Sheet(
+              onTap: a.complete ? null : () => ensureAccount(context),
+              child: Row(children: [
+                a.complete
+                    ? NameCircle(a.name, size: 56)
+                    : Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: mutedOf(context).withValues(alpha: 0.16)),
+                        child: Icon(CupertinoIcons.square_arrow_left, color: mutedOf(context), size: 28)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.complete ? a.name : 'تسجيل الدخول', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
+                    const SizedBox(height: 2),
+                    Text(a.complete ? (a.roleName.isEmpty ? a.email : '${a.roleName} · ${a.email}') : 'بحساب أبل أو جوجل، للرسائل والمنتدى',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: mutedOf(context))),
+                  ]),
+                ),
+                if (!a.complete) Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+              ]),
+            ),
+            if (a.complete)
+              GroupCard(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), children: [
+                GroupTile(
+                  icon: CupertinoIcons.pencil,
+                  title: 'تغيير الاسم',
+                  onTap: () async {
+                    final v = await askText(context, 'اسمك', initial: a.name, hint: 'الاسم');
+                    if (v == null || v == a.name) return;
+                    final e = await a.saveName(v);
+                    if (context.mounted) toast(context, e ?? 'حُفظ الاسم', bad: e != null);
+                  },
+                ),
+                GroupTile(
+                  icon: CupertinoIcons.square_arrow_right,
+                  title: 'تسجيل الخروج',
+                  onTap: () async {
+                    if (await confirm(context, 'تسجيل الخروج', 'تخرج من حسابك في هذا الجهاز.', yes: 'خروج')) await a.signOut();
+                  },
+                ),
+              ]),
+
+            GroupCard(title: 'المظهر', children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: LensTabs(items: const ['حسب الجهاز', 'فاتح', 'ليلي'], selected: Store.I.themeMode, onChanged: Store.I.setTheme),
+              ),
+            ]),
+
+            GroupCard(title: 'مكتبتي', children: [
+              GroupTile(icon: CupertinoIcons.star_fill, title: 'المفضلة', onTap: () => push(context, const FavoritesPage())),
+              GroupTile(
+                icon: CupertinoIcons.clock_fill,
+                title: 'مسح سجل الاستماع',
+                subtitle: 'يزيل «تابع الاستماع» من الصفحة الأولى',
+                onTap: () async {
+                  if (await confirm(context, 'مسح سجل الاستماع', 'تُزال السلاسل التي استمعت إليها من «تابع الاستماع».', yes: 'مسح')) {
+                    Store.I.forgetRecent();
+                    if (context.mounted) toast(context, 'مُسح السجل');
+                  }
+                },
+              ),
+            ]),
+
+            if (a.isStaff)
+              GroupCard(title: 'الإشراف', children: [
+                GroupTile(
+                  icon: CupertinoIcons.cloud_upload_fill,
+                  title: 'رفع صوتية إلى القناة',
+                  subtitle: 'تُنشر في قناة المؤسسة الأصل ثم تُرتَّب',
+                  onTap: () => push(context, const UploadPage()),
+                ),
+                if (a.isGeneral) GroupTile(icon: CupertinoIcons.checkmark_shield_fill, title: 'المشرفون وطلبات الإشراف', onTap: () => push(context, const StaffPage())),
+                if (a.isGeneral) GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', onTap: () => editNotice(context)),
+                GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
+                GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'الإحصائيات', onTap: () => push(context, const StatsPage())),
+                if (a.isDev) GroupTile(icon: CupertinoIcons.hammer_fill, title: 'خانة المطوّر', onTap: () => push(context, const DevPanel())),
+              ])
+            else
+              GroupCard(title: 'الإشراف', children: [
+                GroupTile(
+                  icon: CupertinoIcons.shield_fill,
+                  title: 'طلب الإشراف',
+                  subtitle: 'لمن عنده رمز من الإدارة',
+                  onTap: () => joinStaff(context),
+                ),
+              ]),
+
+            GroupCard(title: 'المؤسسة', children: [
+              GroupTile(icon: CupertinoIcons.paperplane_fill, title: 'قناة المؤسسة في تيليجرام', onTap: () => openLink(context, 'https://t.me/$kSourceChannel')),
+              GroupTile(icon: CupertinoIcons.square_list_fill, title: 'القناة المرتبة', onTap: () => openLink(context, 'https://t.me/$kSortedChannel')),
+              GroupTile(icon: CupertinoIcons.search_circle_fill, title: 'دليل الدروس في تيليجرام', subtitle: 'يجيبك عن الدروس والمشايخ', onTap: () => openLink(context, 'https://t.me/$kBot')),
+            ]),
+
+            GroupCard(title: 'التطبيق', children: [
+              GroupTile(
+                icon: CupertinoIcons.share_solid,
+                title: 'شارك التطبيق',
+                subtitle: 'الدالّ على الخير كفاعله',
+                onTap: () => Share.share('تطبيق مؤسسة صدى السلفية: دروس المشايخ مرتبة شيخًا شيخًا وسلسلة سلسلة.\nhttps://t.me/$kSortedChannel'),
+              ),
+              GroupTile(icon: CupertinoIcons.chat_bubble_text_fill, title: 'تواصل مع المطوّر', subtitle: 'أبو عبد الرحمن الأثري', onTap: () => openLink(context, kDeveloperLink)),
+              GroupTile(icon: CupertinoIcons.lock_shield_fill, title: 'سياسة الخصوصية', onTap: () => push(context, const PrivacyPage())),
+              GroupTile(icon: CupertinoIcons.info_circle_fill, title: 'عن التطبيق', onTap: () => push(context, const AboutPage())),
+              if (a.signedIn) GroupTile(icon: CupertinoIcons.trash_fill, color: kRed, titleColor: kRed, title: 'حذف الحساب', onTap: _delete),
+            ]),
+
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _versionTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: Text('الإصدار 1.0 ($kVersion)', style: TextStyle(fontSize: 12.5, color: mutedOf(context), fontWeight: FontWeight.w600))),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

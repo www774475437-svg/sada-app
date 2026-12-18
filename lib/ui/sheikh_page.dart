@@ -1,0 +1,93 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart';
+
+import '../data/api.dart';
+import 'kit.dart';
+import 'parts.dart';
+
+/// One sheikh: his name, how much of his is here, and his series.
+class SheikhPage extends StatefulWidget {
+  final Sheikh s;
+  const SheikhPage(this.s, {super.key});
+  @override
+  State<SheikhPage> createState() => _SheikhPageState();
+}
+
+class _SheikhPageState extends State<SheikhPage> {
+  final _q = TextEditingController();
+  int _order = 0; // 0 most lessons, 1 newest, 2 by name
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final words = plain(_q.text).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final list = s.series.where((x) => words.every(x.key.contains)).toList();
+    if (_order == 1) list.sort((a, b) => b.newest.compareTo(a.newest));
+    if (_order == 2) list.sort((a, b) => a.name.compareTo(b.name));
+    final total = s.series.fold<int>(0, (a, x) => a + x.length);
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        padding: EdgeInsets.only(bottom: barRoom(context)),
+        children: [
+          const SizedBox(height: 4),
+          Center(child: NameCircle(s.short, size: 92)),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Text(s.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              _Figure(fig(s.series.length), 'سلسلة'),
+              const SizedBox(width: 10),
+              _Figure(fig(s.lessons), 'درس'),
+              const SizedBox(width: 10),
+              _Figure(total >= 3600 ? fig(total ~/ 3600) : '${total ~/ 60}', total >= 3600 ? 'ساعة' : 'دقيقة'),
+            ]),
+          ),
+          if (s.series.length > 6) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              child: SearchPill(controller: _q, hint: 'ابحث في سلاسل الشيخ', autofocus: false, onChanged: (_) => setState(() {})),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: LensTabs(items: const ['الأكثر دروسًا', 'الأحدث', 'بالاسم'], selected: _order, onChanged: (i) => setState(() => _order = i)),
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (list.isEmpty)
+            const SizedBox(height: 200, child: Nothing(CupertinoIcons.search, 'لا توجد سلسلة بهذا الاسم.'))
+          else
+            RowsCard(children: [for (final x in list) SeriesTile(x, showSheikh: false)]),
+        ],
+      ),
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  final String n, label;
+  const _Figure(this.n, this.label);
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white, borderRadius: BorderRadius.circular(22)),
+          child: Column(children: [
+            Text(n, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: toneOf(context), height: 1.2)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: mutedOf(context))),
+          ]),
+        ),
+      );
+}

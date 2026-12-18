@@ -1,0 +1,10 @@
+Firebase project: sada-salafia (number 634004699833), created 2026-12-18. Free plan. Analytics off, Gemini off.
+Auth: Google + Apple enabled (public name «صدى السلفية», support email the developer's).
+Firestore (default), nam5, rules = firebase/firestore.rules, published 2026-12-18.
+ios appId 1:634004699833:ios:e47e58ae1c92415a0d7968  bundle com.abualathari.sada
+android appId 1:634004699833:android:e256e1c09d525a3b0d7968  package com.abualathari.sada
+web appId 1:634004699833:web:fdf9daa56fc411690d7968
+ios OAuth client 634004699833-cnrlskttc3qgnr5unghfvo1and1jlaij ; web OAuth client 634004699833-mchuf4oa9drj1a922nklbvmc9kj26qi4
+TODO: Android SHA-1 of the release key -> Firebase Android app (Google sign-in on Android needs it).
+TODO: the website's domain -> Auth > Settings > Authorised domains.
+TODO: the developer sets the two supervisor codes once in «خانة المطوّر» > «رموز الإشراف» (secret/codes).

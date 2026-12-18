@@ -1,0 +1,86 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me(uid) { return signed() && request.auth.uid == uid; }
+    function dev() { return signed() && request.auth.token.email == 'www774475437@gmail.com' && request.auth.token.email_verified == true; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function staff() { return dev() || (signed() && exists(staffPath())); }
+    function general() { return dev() || (signed() && exists(staffPath()) && get(staffPath()).data.role == 'gen'); }
+    function codes() { return get(/databases/$(database)/documents/secret/codes).data; }
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+
+    // each listener's record: his name only
+    match /users/{uid} {
+      allow get: if me(uid) || dev();
+      allow list: if dev();
+      allow create, update: if me(uid) && text(request.resource.data.name, 40) && request.resource.data.name.size() >= 2;
+      allow delete: if me(uid) || dev();
+    }
+
+    // how many joined, the word to everyone, and the forum's switch
+    match /meta/counter {
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.n == 1;
+      allow update: if signed() && request.resource.data.n == resource.data.n + 1;
+    }
+    match /meta/notice {
+      allow read: if true;
+      allow write: if general();
+    }
+
+    // letters between a listener and the administration
+    match /threads/{uid} {
+      allow get: if me(uid) || staff();
+      allow list: if staff();
+      allow create, update: if (me(uid) && text(request.resource.data.last, 200)) || staff();
+      allow delete: if me(uid) || dev();
+      match /msgs/{id} {
+        allow read: if me(uid) || staff();
+        allow create: if text(request.resource.data.t, 2000) && request.resource.data.uid == request.auth.uid
+                      && ((me(uid) && request.resource.data.by == 'u') || (staff() && request.resource.data.by == 's'));
+        allow delete: if me(uid) || staff();
+      }
+    }
+
+    // the forum: anyone reads, a signed-in listener writes under his own account
+    match /forum/{id} {
+      allow read: if true;
+      allow create: if signed() && request.resource.data.uid == request.auth.uid && text(request.resource.data.t, 1500)
+                    && text(request.resource.data.n, 40)
+                    && (request.resource.data.r == '' || staff())
+                    && (get(/databases/$(database)/documents/meta/notice).data.get('forum', true) != false || staff());
+      allow delete: if staff() || (signed() && resource.data.uid == request.auth.uid);
+    }
+    match /forum_reports/{id} {
+      allow create: if signed() && request.resource.data.by == request.auth.uid;
+      allow read, delete: if staff();
+    }
+
+    // the supervisors. A general supervisor comes in with his code; a supervisor asks with his and waits.
+    match /staff/{uid} {
+      allow get: if me(uid) || general();
+      allow list: if general();
+      allow create: if dev()
+                    || (general() && request.resource.data.role == 'adm')
+                    || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen);
+      allow update: if dev();
+      allow delete: if dev() || me(uid) || (general() && resource.data.role != 'gen');
+    }
+    match /staff_req/{uid} {
+      allow get: if me(uid) || general();
+      allow list: if general();
+      allow create, update: if me(uid) && request.resource.data.code == codes().adm;
+      allow delete: if me(uid) || general();
+    }
+    match /staff_log/{id} {
+      allow create: if staff() && request.resource.data.uid == request.auth.uid;
+      allow read: if general();
+    }
+
+    // the codes: seen and set by the developer alone (the rules above read them)
+    match /secret/{doc} {
+      allow read, write: if dev();
+    }
+  }
+}
