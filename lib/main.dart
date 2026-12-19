@@ -8,6 +8,7 @@ import 'services/account.dart';
 import 'services/downloads.dart';
 import 'services/live.dart';
 import 'services/notice.dart';
+import 'services/push.dart';
 import 'services/store.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
@@ -20,6 +21,7 @@ import 'ui/player_ui.dart';
 import 'ui/search.dart';
 import 'ui/sheikhs_tab.dart';
 import 'ui/staff.dart' show inviteFromClipboard;
+import 'ui/live_room.dart';
 
 /// True in the copy built as a file for Android, outside the stores.
 const kSideload = bool.fromEnvironment('APK');
@@ -41,6 +43,7 @@ Future<void> main() async {
   Library.I.opened();
   Account.I.init();
   Notice.I.start();
+  Push.I.start();
   runApp(const SadaApp());
 }
 
@@ -103,6 +106,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, Widg
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // a tapped notification: a live lesson opens its room
+    Push.I.attach((d) {
+      final id = '${d['live'] ?? ''}';
+      if (id.isNotEmpty && mounted) Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LiveRoomPage(id: id)));
+      if (d['tab'] == 'live' && mounted) _show(2);
+    });
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) inviteFromClipboard(context);
     });

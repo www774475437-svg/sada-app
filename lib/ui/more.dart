@@ -9,6 +9,7 @@ import '../services/store.dart';
 import 'dev_panel.dart';
 import '../services/downloads.dart';
 import '../services/notice.dart';
+import '../services/push.dart';
 import 'assistant.dart';
 import 'library_tab.dart';
 import 'messages.dart';
@@ -125,6 +126,26 @@ class _MoreTabState extends State<MoreTab> {
                 child: LensTabs(items: const ['حسب الجهاز', 'فاتح', 'ليلي'], selected: Store.I.themeMode, onChanged: Store.I.setTheme),
               ),
             ]),
+
+            if (Push.I.supported)
+              ListenableBuilder(
+                listenable: Push.I,
+                builder: (context, _) => GroupCard(title: 'الإشعارات', children: [
+                  for (final e in Push.topics.entries)
+                    GroupTile(
+                      icon: e.key == 'live' ? CupertinoIcons.dot_radiowaves_left_right : CupertinoIcons.bell_fill,
+                      color: e.key == 'live' ? kRed : null,
+                      title: e.value,
+                      subtitle: e.key == 'live' ? 'يصلك تنبيه ولو كان التطبيق مغلقًا' : null,
+                      trailing: Switch(value: Push.I.on[e.key] == true, onChanged: (v) => Push.I.set(e.key, v)),
+                    ),
+                  if (!Push.I.allowed)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Text('الإشعارات ممنوعة لهذا التطبيق في جوالك. اسمح بها من إعدادات الجوال.', style: TextStyle(fontSize: 12.5, color: kRed.withValues(alpha: .9))),
+                    ),
+                ]),
+              ),
 
             GroupCard(title: 'التواصل', children: [
               GroupTile(

@@ -184,7 +184,8 @@ class _DevPanelState extends State<DevPanel> {
             GroupTile(icon: CupertinoIcons.number, title: 'رموز الإشراف', subtitle: 'رمز الطلب ورمز المشرف العام', onTap: _codes),
             GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', onTap: () => push(context, const InboxPage())),
             GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
-            GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', onTap: () => editNotice(context)),
+            GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', subtitle: 'يظهر أعلى الصفحة الأولى', onTap: () => editNotice(context)),
+            GroupTile(icon: CupertinoIcons.bell_circle_fill, title: 'إشعار يصل إلى الجوالات', subtitle: 'يصل ولو كان التطبيق مغلقًا', onTap: () => sendPush(context)),
             ListenableBuilder(
               listenable: Notice.I,
               builder: (context, _) => GroupTile(

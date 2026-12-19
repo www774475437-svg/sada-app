@@ -241,6 +241,30 @@ class _InviteRow extends StatelessWidget {
   }
 }
 
+/// A notification to every phone that kept «إعلانات المؤسسة» on, even with the app closed.
+Future<void> sendPush(BuildContext context) async {
+  final title = await askText(context, 'عنوان الإشعار', hint: 'مثل: درس جديد');
+  if (title == null || title.trim().isEmpty || !context.mounted) return;
+  final body = await askText(context, 'نص الإشعار', hint: 'سطر أو سطران');
+  if (body == null || body.trim().isEmpty || !context.mounted) return;
+  if (!await confirm(context, 'إرسال الإشعار', '«${title.trim()}»\n${body.trim()}\n\nيصل إلى كل المتابعين.', yes: 'أرسل')) return;
+  final tok = await Account.I.token();
+  try {
+    final r = await http
+        .post(Uri.parse('$kApi/push'),
+            headers: {'content-type': 'application/json', if (tok != null) 'authorization': 'Bearer $tok'},
+            body: jsonEncode({'title': title.trim(), 'body': body.trim()}))
+        .timeout(const Duration(seconds: 30));
+    final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    if (!context.mounted) return;
+    if (j['error'] != null) return toast(context, '${j['error']}', bad: true);
+    staffLog('إشعار للجميع', title.trim());
+    toast(context, 'أُرسل الإشعار');
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر الإرسال.', bad: true);
+  }
+}
+
 /// The word shown to everyone at the top of the first page.
 Future<void> editNotice(BuildContext context) async {
   final ctl = TextEditingController(text: Notice.I.text);
