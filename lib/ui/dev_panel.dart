@@ -180,6 +180,7 @@ class _DevPanelState extends State<DevPanel> {
               subtitle: (_reqs ?? 0) > 0 ? 'طلبات تنتظر: $_reqs' : null,
               onTap: () => push(context, const StaffPage()),
             ),
+            GroupTile(icon: CupertinoIcons.link, title: 'روابط دعوة المشرفين', subtitle: 'رابط لشخص واحد يصير به مشرفًا', onTap: () => push(context, const InvitesPage())),
             GroupTile(icon: CupertinoIcons.number, title: 'رموز الإشراف', subtitle: 'رمز الطلب ورمز المشرف العام', onTap: _codes),
             GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', onTap: () => push(context, const InboxPage())),
             GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),

@@ -19,6 +19,7 @@ import 'ui/parts.dart' show openLink;
 import 'ui/player_ui.dart';
 import 'ui/search.dart';
 import 'ui/sheikhs_tab.dart';
+import 'ui/staff.dart' show inviteFromClipboard;
 
 /// True in the copy built as a file for Android, outside the stores.
 const kSideload = bool.fromEnvironment('APK');
@@ -92,11 +93,31 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
+class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
   final _tabs = GlobalKey<_TabsState>();
   int _i = 0;
   bool _small = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) inviteFromClipboard(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed && mounted) inviteFromClipboard(context);
+  }
 
   void _show(int i) {
     final nav = _nav.currentState;

@@ -1,10 +1,15 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
 import '../services/account.dart';
@@ -30,8 +35,11 @@ Future<void> joinStaff(BuildContext context) async {
     toast(context, 'أنت من المشرفين.');
     return;
   }
-  final code = await askText(context, 'رمز الإشراف', hint: 'الرمز الذي أعطتك الإدارة', type: TextInputType.number);
-  if (code == null || code.isEmpty || !context.mounted) return;
+  final raw = await askText(context, 'رمز الإشراف', hint: 'الصق رابط الدعوة أو اكتب الرمز');
+  if (raw == null || raw.trim().isEmpty || !context.mounted) return;
+  final inv = RegExp(r'(?:join/|^)([A-Za-z0-9]{16,40})\s*$').firstMatch(raw.trim());
+  if (inv != null) return acceptInvite(context, inv.group(1)!);
+  final code = raw.trim();
   try {
     await a.db.collection('staff').doc(a.uid).set({'role': 'gen', 'name': a.name, 'email': a.email, 'code': code, 'at': FieldValue.serverTimestamp()});
     if (context.mounted) toast(context, 'صرت مشرفًا عامًّا');
@@ -42,6 +50,194 @@ Future<void> joinStaff(BuildContext context) async {
     if (context.mounted) toast(context, 'وصل طلبك إلى المطوّر، وتصير مشرفًا حين يقبله.');
   } catch (_) {
     if (context.mounted) toast(context, 'الرمز غير صحيح.', bad: true);
+  }
+}
+
+/// A supervisor's invitation: the link the developer sent makes him a supervisor at once, once only.
+Future<void> acceptInvite(BuildContext context, String key, {bool asked = false}) async {
+  final a = Account.I;
+  if (a.isStaff) return toast(context, 'أنت من المشرفين.');
+  final ref = a.db.collection('invites').doc(key);
+  Map<String, dynamic>? d;
+  try {
+    d = (await ref.get()).data();
+  } catch (_) {}
+  if (!context.mounted) return;
+  if (d == null) return toast(context, 'الرابط غير صحيح.', bad: true);
+  if (d['used'] == true) return toast(context, 'هذا الرابط استُعمل من قبل. اطلب رابطًا جديدًا.', bad: true);
+  final exp = d['exp'];
+  if (exp is Timestamp && exp.toDate().isBefore(DateTime.now())) return toast(context, 'انتهت مدة هذا الرابط. اطلب رابطًا جديدًا.', bad: true);
+  final role = '${d['role']}', live = d['live'] == true, liveAs = '${d['liveAs'] ?? ''}';
+  final what = [role == 'gen' ? 'مشرفًا عامًّا' : 'مشرفًا', if (live) 'ولك إذن البث المباشر${liveAs.isEmpty ? '' : ' باسم: $liveAs'}'].join(' ');
+  if (!asked && !await confirm(context, 'دعوة للإشراف', 'ستصير في تطبيق صدى السلفية $what.\nتقبل؟', yes: 'أقبل')) return;
+  try {
+    final b = a.db.batch();
+    b.set(a.db.collection('staff').doc(a.uid), {
+      'role': role,
+      'live': live,
+      'liveAs': liveAs,
+      'invite': key,
+      'name': a.name,
+      'email': a.email,
+      'at': FieldValue.serverTimestamp(),
+    });
+    b.update(ref, {'used': true, 'usedBy': a.uid, 'usedName': a.name, 'usedAt': FieldValue.serverTimestamp()});
+    await b.commit();
+    staffLog('قبول دعوة', '${a.name} · ${role == 'gen' ? 'مشرف عام' : 'مشرف'}${live ? ' · بث' : ''}');
+    if (context.mounted) toast(context, 'مرحبًا بك، صرت $what.');
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر قبول الدعوة. ربما استُعمل الرابط أو انتهى.', bad: true);
+  }
+}
+
+/// When the app opens with an invitation link in the clipboard (the invitation page puts it there),
+/// it asks him once, without his looking for any button.
+Future<void> inviteFromClipboard(BuildContext context) async {
+  // the invitation is for the Android copy; on the iPhone reading the clipboard shows a notice each time
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  String text;
+  try {
+    text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+  } catch (_) {
+    return;
+  }
+  final m = RegExp(r'/app/join/([A-Za-z0-9]{16,40})').firstMatch(text);
+  if (m == null || !context.mounted) return;
+  final key = m.group(1)!;
+  final p = await SharedPreferences.getInstance();
+  final seen = p.getStringList('inv_seen') ?? [];
+  if (seen.contains(key)) return;
+  await p.setStringList('inv_seen', [...seen, key].take(20).toList());
+  if (!context.mounted || Account.I.isStaff) return;
+  if (!await confirm(context, 'دعوة للإشراف', 'عندك دعوة لتكون مشرفًا في تطبيق صدى السلفية. تقبلها؟', yes: 'أقبل')) return;
+  if (!context.mounted) return;
+  if (!await ensureAccount(context, why: 'سجّل الدخول لتصير مشرفًا.') || !context.mounted) return;
+  await acceptInvite(context, key, asked: true);
+  try {
+    await Clipboard.setData(const ClipboardData(text: ''));
+  } catch (_) {}
+}
+
+/// The developer makes a link for one person and sends it to him.
+Future<void> makeInvite(BuildContext context) async {
+  final kind = await showGlassMenuFrom<String>(context, const [
+    MenuItem('all', 'كل شيء: مشرف عام وإذن البث', CupertinoIcons.star_circle_fill),
+    MenuItem('gen', 'مشرف عام', CupertinoIcons.checkmark_shield_fill),
+    MenuItem('adm', 'مشرف', CupertinoIcons.shield),
+  ]);
+  if (kind == null || !context.mounted) return;
+  var liveAs = '';
+  if (kind == 'all') {
+    final s = await askText(context, 'اسم الشيخ الذي يظهر على بثوثه', hint: 'اتركه فارغًا إن لم يكن شيخًا يبث');
+    if (s == null || !context.mounted) return;
+    liveAs = s.trim();
+  }
+  final rnd = Random.secure();
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  final key = List.generate(22, (_) => abc[rnd.nextInt(abc.length)]).join();
+  final a = Account.I;
+  try {
+    await a.db.collection('invites').doc(key).set({
+      'role': kind == 'adm' ? 'adm' : 'gen',
+      'live': kind == 'all',
+      'liveAs': liveAs,
+      'used': false,
+      'by': a.uid,
+      'at': FieldValue.serverTimestamp(),
+      'exp': Timestamp.fromDate(DateTime.now().add(const Duration(days: 2))),
+    });
+  } catch (_) {
+    if (context.mounted) toast(context, 'تعذّر إنشاء الرابط.', bad: true);
+    return;
+  }
+  staffLog('رابط دعوة', kind == 'all' ? 'كل شيء' : (kind == 'gen' ? 'مشرف عام' : 'مشرف'));
+  final link = '$kApi/join/$key';
+  await Clipboard.setData(ClipboardData(text: link));
+  if (!context.mounted) return;
+  toast(context, 'نُسخ الرابط. يصلح لشخص واحد ويومين فقط.');
+  Share.share('دعوة للإشراف في تطبيق صدى السلفية\nافتح الرابط واتبع الخطوات:\n$link');
+}
+
+/// The invitations the developer made: who took each one, and cancelling one not yet used.
+class InvitesPage extends StatelessWidget {
+  const InvitesPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final a = Account.I;
+    return Scaffold(
+      appBar: AppBar(title: const Text('روابط الدعوة'), actions: [
+        IconButton(icon: const Icon(CupertinoIcons.add), tooltip: 'رابط جديد', onPressed: () => makeInvite(context)),
+      ]),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: a.db.collection('invites').orderBy('at', descending: true).limit(60).snapshots(),
+        builder: (context, snap) {
+          if (snap.hasError) return const Waiting(failed: true, words: 'تعذّر فتح الروابط.');
+          if (!snap.hasData) return const Waiting();
+          final docs = snap.data!.docs;
+          return ListView(padding: const EdgeInsets.only(top: 8, bottom: 40), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: SoftButton(label: 'رابط دعوة جديد', icon: CupertinoIcons.link, onTap: () => makeInvite(context)),
+            ),
+            if (docs.isEmpty) const Nothing(CupertinoIcons.link, 'لم تنشئ رابطًا بعد.'),
+            if (docs.isNotEmpty)
+              RowsCard(indent: 16, children: [
+                for (final d in docs) _InviteRow(d),
+              ]),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+class _InviteRow extends StatelessWidget {
+  final QueryDocumentSnapshot<Map<String, dynamic>> d;
+  const _InviteRow(this.d);
+  @override
+  Widget build(BuildContext context) {
+    final m = d.data();
+    final used = m['used'] == true;
+    final exp = (m['exp'] as Timestamp?)?.toDate();
+    final over = !used && exp != null && exp.isBefore(DateTime.now());
+    final what = m['live'] == true ? 'كل شيء${'${m['liveAs'] ?? ''}'.isEmpty ? '' : ' · ${m['liveAs']}'}' : (m['role'] == 'gen' ? 'مشرف عام' : 'مشرف');
+    final state = used ? 'قبله: ${m['usedName'] ?? ''}' : (over ? 'انتهت مدته' : 'ينتظر من يقبله');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(children: [
+        Icon(used ? CupertinoIcons.checkmark_seal_fill : (over ? CupertinoIcons.clock : CupertinoIcons.link),
+            color: used ? kGreen : (over ? mutedOf(context) : toneOf(context))),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(what, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text(state, style: TextStyle(fontSize: 12.5, color: used ? kGreen : mutedOf(context))),
+          ]),
+        ),
+        if (!used && !over)
+          IconButton(
+            icon: const Icon(CupertinoIcons.doc_on_doc),
+            tooltip: 'انسخ الرابط',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: '$kApi/join/${d.id}'));
+              toast(context, 'نُسخ الرابط');
+            },
+          ),
+        if (!used)
+          IconButton(
+            icon: const Icon(CupertinoIcons.trash, color: kRed),
+            tooltip: 'ألغه',
+            onPressed: () async {
+              if (!over && !await confirm(context, 'إلغاء الرابط', 'لن يعمل هذا الرابط بعد الآن.', yes: 'ألغه', danger: true)) return;
+              try {
+                await d.reference.delete();
+              } catch (_) {
+                if (context.mounted) toast(context, 'تعذّر الإلغاء.', bad: true);
+              }
+            },
+          ),
+      ]),
+    );
   }
 }
 

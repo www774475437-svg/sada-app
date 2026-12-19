@@ -9,6 +9,14 @@ service cloud.firestore {
     function general() { return dev() || (signed() && exists(staffPath()) && get(staffPath()).data.role == 'gen'); }
     function codes() { return get(/databases/$(database)/documents/secret/codes).data; }
     function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function invPath(k) { return /databases/$(database)/documents/invites/$(k); }
+    // a supervisor's invitation link: one person, before it ends, with exactly what it gives
+    function inviteOk(d) {
+      let inv = get(invPath(d.invite)).data;
+      return d.invite is string && exists(invPath(d.invite)) && inv.used == false && inv.exp > request.time
+        && d.role == inv.role && d.get('live', false) == inv.live && d.get('liveAs', '') == inv.liveAs
+        && getAfter(invPath(d.invite)).data.usedBy == request.auth.uid;
+    }
 
     // each listener's record: his name only
     match /users/{uid} {
@@ -58,12 +66,22 @@ service cloud.firestore {
     }
 
     // the supervisors. A general supervisor comes in with his code; a supervisor asks with his and waits.
+    match /invites/{k} {
+      allow get: if signed();
+      allow list, create, delete: if dev();
+      allow update: if signed() && resource.data.used == false && resource.data.exp > request.time
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedName', 'usedAt'])
+                    && request.resource.data.used == true && request.resource.data.usedBy == request.auth.uid
+                    && exists(/databases/$(database)/documents/staff/$(request.auth.uid)) == false
+                    && getAfter(/databases/$(database)/documents/staff/$(request.auth.uid)).data.invite == k;
+    }
     match /staff/{uid} {
       allow get: if me(uid) || general();
       allow list: if general();
       allow create: if dev()
                     || (general() && request.resource.data.role == 'adm')
-                    || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen);
+                    || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen)
+                    || (me(uid) && inviteOk(request.resource.data));
       allow update: if dev();
       allow delete: if dev() || me(uid) || (general() && resource.data.role != 'gen');
     }
