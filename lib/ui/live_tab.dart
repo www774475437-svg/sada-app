@@ -9,8 +9,9 @@ import '../services/live.dart';
 import '../services/player.dart';
 import 'kit.dart';
 import 'live_room.dart';
+import 'live_studio.dart';
+import 'staff.dart';
 import 'parts.dart';
-import 'sign_in.dart';
 
 const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const _days = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
@@ -65,12 +66,13 @@ class _LiveTabState extends State<LiveTab> {
                 else ...[
                   for (final l in L.live) LiveNowCard(l),
                   if (L.live.isEmpty) const _Quiet(),
-                  if (acc.canLive) _HostCard(on: L.on),
+                  if (acc.canLive || acc.isGeneral) _HostCard(on: L.on),
+                  if (L.hosts.where((h) => h.who.isNotEmpty).isNotEmpty) const _Hosts(),
                   if (L.soon.isNotEmpty)
                     GroupCard(title: 'جدول البثوث', children: [for (final l in L.soon) _SoonTile(l)]),
                   if (L.past.isNotEmpty) ...[
                     SectionHead('البثوث المسجّلة'),
-                    RowsCard(indent: 70, children: [for (final l in L.past) _PastTile(l, all: L.past)]),
+                    RowsCard(indent: 70, children: [for (final l in L.past) LivePastTile(l, all: L.past)]),
                   ],
                 ],
               ],
@@ -174,31 +176,90 @@ class _LivePill extends StatelessWidget {
       );
 }
 
-/// What the sheikh (or one the developer let) sees: start now, or set a time.
+/// What the sheikh (or one the developer let) sees: his own page, start now, or set a time.
 class _HostCard extends StatelessWidget {
   final bool on;
   const _HostCard({required this.on});
   @override
-  Widget build(BuildContext context) => GroupCard(title: 'للشيخ', children: [
-        if (!on)
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Text('خادم البث يُجهَّز الآن. سيعمل البث حين يكتمل.', style: TextStyle(fontSize: 13.5, height: 1.7, color: mutedOf(context))),
-          ),
+  Widget build(BuildContext context) {
+    final acc = Account.I;
+    return GroupCard(title: acc.canLive ? 'للشيخ' : 'للإدارة', children: [
+      if (!on && acc.canLive)
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text('خادم البث يُجهَّز الآن. سيعمل البث حين يكتمل.', style: TextStyle(fontSize: 13.5, height: 1.7, color: mutedOf(context))),
+        ),
+      if (acc.canLive) ...[
         GroupTile(
           icon: CupertinoIcons.mic_circle_fill,
           color: kRed,
           title: 'ابدأ بثًّا الآن',
-          subtitle: 'يُسجَّل الدرس كله ويُحفظ بعد انتهائه',
-          onTap: on ? () => startLive(context) : null,
+          subtitle: 'يُسجَّل كله، ثم تقصّ منه وتنشره',
+          onTap: on ? () => startLiveSheet(context) : null,
         ),
         GroupTile(
-          icon: CupertinoIcons.calendar_badge_plus,
-          title: 'أضف موعدًا إلى الجدول',
-          subtitle: 'يراه الناس قبل البث فيستعدون له',
-          onTap: () => scheduleLive(context),
+          icon: CupertinoIcons.person_crop_square_fill,
+          title: 'صفحتي في البث',
+          subtitle: 'تسجيلاتي، والمواعيد، والرفع من الجوال، والأرقام',
+          onTap: () => push(context, const LiveStudioPage()),
         ),
-      ]);
+      ],
+      if (acc.isGeneral)
+        GroupTile(
+          icon: CupertinoIcons.person_badge_plus_fill,
+          title: 'أضف شيخًا للبث',
+          subtitle: 'رابط يرسله إليه، فإذا قبله صارت له صفحته في البث',
+          onTap: () => makeInvite(context, kind0: 'sheikh'),
+        ),
+      if (acc.isGeneral)
+        GroupTile(
+          icon: CupertinoIcons.chart_bar_alt_fill,
+          title: 'أرقام البث',
+          subtitle: 'كل شيخ: ساعاته ومن حضره ونصيبه، ومن استمع',
+          onTap: () => push(context, const LiveStatsPage()),
+        ),
+    ]);
+  }
+}
+
+/// The sheikhs who broadcast from the app, in a row of names; one touch opens what he published.
+class _Hosts extends StatelessWidget {
+  const _Hosts();
+  @override
+  Widget build(BuildContext context) {
+    final hs = Lives.I.hosts.where((h) => h.who.isNotEmpty).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionHead('مشايخ البث'),
+      SizedBox(
+        height: 112,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: hs.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (c, i) {
+            final h = hs[i];
+            final live = Lives.I.live.any((l) => l.host == h.uid);
+            return GestureDetector(
+              onTap: () => Account.I.isGeneral ? push(c, LiveStudioPage(uid: h.uid, who: h.who)) : push(c, HostLivesPage(who: h.who)),
+              child: SizedBox(
+                width: 84,
+                child: Column(children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: live ? kRed : toneOf(c).withValues(alpha: .35), width: 2)),
+                    child: NameCircle(h.who, size: 58),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(h.who.replaceFirst(RegExp(r'^الشيخ\s+'), ''), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3)),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
+  }
 }
 
 class _SoonTile extends StatelessWidget {
@@ -206,44 +267,23 @@ class _SoonTile extends StatelessWidget {
   const _SoonTile(this.l);
   @override
   Widget build(BuildContext context) {
-    final mine = Account.I.isDev || (Account.I.canLive && Lives.I.soon.contains(l));
+    final mine = Account.I.isGeneral || (Account.I.canLive && l.host == Account.I.uid);
     return GroupTile(
       icon: CupertinoIcons.calendar,
       title: l.title,
       subtitle: [liveWhen(l.at), if (l.who.isNotEmpty) l.who].join('\n'),
       trailing: mine ? Icon(CupertinoIcons.ellipsis, color: mutedOf(context)) : null,
-      onTap: !mine
-          ? null
-          : () async {
-              final v = await showGlassMenuFrom<String>(context, [
-                if (Lives.I.on) const MenuItem('start', 'ابدأه الآن', CupertinoIcons.mic_fill, kRed),
-                const MenuItem('rename', 'غيّر العنوان', CupertinoIcons.pencil),
-                const MenuItem('del', 'احذف الموعد', CupertinoIcons.trash, kRed),
-              ]);
-              if (!context.mounted) return;
-              if (v == 'start') return startLive(context, from: l);
-              if (v == 'rename') {
-                final t = await askText(context, 'عنوان البث', initial: l.title);
-                if (t == null || !context.mounted) return;
-                final j = await Lives.call('rename', {'id': l.id, 'title': t});
-                if (context.mounted && j['error'] != null) toast(context, '${j['error']}', bad: true);
-              }
-              if (v == 'del') {
-                if (!await confirm(context, 'حذف الموعد', 'يُحذف «${l.title}» من الجدول.', yes: 'احذف', danger: true)) return;
-                final j = await Lives.call('unschedule', {'id': l.id});
-                if (context.mounted && j['error'] != null) toast(context, '${j['error']}', bad: true);
-              }
-              Lives.I.load(force: true);
-            },
+      onTap: !mine ? null : () => soonMenu(context, l),
     );
   }
 }
 
 /// A kept live lesson: play it like any lesson, keep it on the phone, share it.
-class _PastTile extends StatelessWidget {
+class LivePastTile extends StatelessWidget {
   final LiveInfo l;
   final List<LiveInfo> all;
-  const _PastTile(this.l, {required this.all});
+  final bool showWho;
+  const LivePastTile(this.l, {super.key, required this.all, this.showWho = true});
   @override
   Widget build(BuildContext context) {
     final lesson = l.lesson();
@@ -266,14 +306,25 @@ class _PastTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5, color: on ? toneOf(context) : null)),
               const SizedBox(height: 3),
-              if (l.who.isNotEmpty)
-                Text(l.who, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: toneOf(context), fontWeight: FontWeight.w600)),
-              Text(
+              if ((showWho && l.who.isNotEmpty) || l.series.isNotEmpty)
+                Text([if (showWho) l.who, if (l.series.isNotEmpty) l.series].where((x) => x.isNotEmpty).join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: toneOf(context), fontWeight: FontWeight.w600)),
+              Row(children: [
+                Container(
+                  margin: const EdgeInsetsDirectional.only(end: 6, top: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: toneOf(context).withValues(alpha: .12), borderRadius: BorderRadius.circular(8)),
+                  child: Text(l.isUpload ? 'من التطبيق' : 'بث مباشر', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: toneOf(context))),
+                ),
+                Expanded(
+                  child: Text(
                 [liveWhen(l.started > 0 ? l.started : l.at), if (l.dur > 0) span(l.dur)].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, color: mutedOf(context)),
-              ),
+                  ),
+                ),
+              ]),
             ]),
           ),
           if (kept) Padding(padding: const EdgeInsets.only(left: 2), child: Icon(CupertinoIcons.arrow_down_circle_fill, size: 16, color: kGreen.withValues(alpha: .85))),
@@ -292,16 +343,16 @@ class _PastTile extends StatelessWidget {
     final p = Player.I;
     if (p.current?.src == lesson.src) return p.toggle();
     final list = [for (final x in all) x.lesson()];
-    p.open(LiveInfo.series, list, list.firstWhere((x) => x.src == lesson.src, orElse: () => lesson));
+    p.open(showWho ? LiveInfo.kept : l.seriesFor(), list, list.firstWhere((x) => x.src == lesson.src, orElse: () => lesson));
   }
 
   Future<void> _menu(BuildContext c, Lesson lesson, bool kept) async {
-    final mine = Account.I.isDev;
+    final mine = Account.I.isGeneral || (Account.I.canLive && l.host == Account.I.uid);
     final v = await showGlassMenuFrom<String>(c, [
       const MenuItem('play', 'استمع', CupertinoIcons.play_fill),
       MenuItem('dl', kept ? 'احذفه من الجوال' : 'نزّله للاستماع بلا إنترنت', kept ? CupertinoIcons.trash : CupertinoIcons.arrow_down_circle),
       const MenuItem('share', 'شارك', CupertinoIcons.share),
-      if (mine) const MenuItem('rename', 'غيّر العنوان', CupertinoIcons.pencil),
+      if (mine) const MenuItem('edit', 'حرّره (القص والاسم والسلسلة)', CupertinoIcons.scissors),
       if (mine) const MenuItem('del', 'احذف التسجيل', CupertinoIcons.delete, kRed),
     ]);
     if (!c.mounted || v == null) return;
@@ -312,16 +363,12 @@ class _PastTile extends StatelessWidget {
         if (kept) {
           Downloads.I.remove(lesson.src);
         } else {
-          downloadLesson(c, LiveInfo.series, lesson);
+          downloadLesson(c, LiveInfo.kept, lesson);
         }
       case 'share':
         Share.share('${l.title}\n${l.who}\nبث مسجّل في تطبيق صدى السلفية\n${l.audioUrl}');
-      case 'rename':
-        final t = await askText(c, 'عنوان البث', initial: l.title);
-        if (t == null || !c.mounted) return;
-        final j = await Lives.call('rename', {'id': l.id, 'title': t});
-        if (c.mounted && j['error'] != null) toast(c, '${j['error']}', bad: true);
-        Lives.I.load(force: true);
+      case 'edit':
+        push(c, LiveEditorPage(id: l.id));
       case 'del':
         if (!await confirm(c, 'حذف التسجيل', 'يُحذف «${l.title}» وتسجيله للأبد.', yes: 'احذف', danger: true)) return;
         final j = await Lives.call('delete', {'id': l.id});
@@ -336,30 +383,4 @@ Future<void> openLive(BuildContext c, String id) async {
   pushOver(c, LiveRoomPage(id: id));
 }
 
-Future<void> startLive(BuildContext c, {LiveInfo? from}) async {
-  if (!await ensureAccount(c, why: 'سجّل الدخول لتبدأ البث.') || !c.mounted) return;
-  final title = from?.title ?? await askText(c, 'عنوان الدرس', hint: 'مثل: شرح الأصول الثلاثة - الدرس الأول');
-  if (title == null || title.trim().length < 3 || !c.mounted) return;
-  final j = await Lives.call('start', {'title': title.trim(), if (from != null) 'id': from.id, 'who': Account.I.liveAs});
-  if (!c.mounted) return;
-  if (j['error'] != null) return toast(c, '${j['error']}', bad: true);
-  Lives.I.load(force: true);
-  pushOver(c, LiveRoomPage(id: '${j['id']}', host: true));
-}
-
-Future<void> scheduleLive(BuildContext c) async {
-  final title = await askText(c, 'عنوان الدرس القادم', hint: 'مثل: شرح كتاب التوحيد');
-  if (title == null || title.trim().length < 3 || !c.mounted) return;
-  final now = DateTime.now();
-  final d = await showDatePicker(context: c, firstDate: now, lastDate: now.add(const Duration(days: 120)), initialDate: now, helpText: 'يوم البث');
-  if (d == null || !c.mounted) return;
-  final t = await showTimePicker(context: c, initialTime: const TimeOfDay(hour: 20, minute: 0), helpText: 'وقت البث');
-  if (t == null || !c.mounted) return;
-  final at = DateTime(d.year, d.month, d.day, t.hour, t.minute);
-  if (at.isBefore(now)) return toast(c, 'اختر وقتًا قادمًا.', bad: true);
-  final j = await Lives.call('schedule', {'title': title.trim(), 'at': at.millisecondsSinceEpoch, 'who': Account.I.liveAs});
-  if (!c.mounted) return;
-  if (j['error'] != null) return toast(c, '${j['error']}', bad: true);
-  toast(c, 'أُضيف إلى الجدول: ${liveWhen(at.millisecondsSinceEpoch)}');
-  Lives.I.load(force: true);
-}
+Future<void> startLive(BuildContext c, {LiveInfo? from}) => startLiveSheet(c, from: from);

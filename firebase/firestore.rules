@@ -68,7 +68,10 @@ service cloud.firestore {
     // the supervisors. A general supervisor comes in with his code; a supervisor asks with his and waits.
     match /invites/{k} {
       allow get: if signed();
-      allow list, create, delete: if dev();
+      allow list, delete: if dev() || (general() && resource.data.by == request.auth.uid);
+      // the general supervisor invites only sheikhs who broadcast (a supervisor with the live permission)
+      allow create: if dev() || (general() && request.resource.data.role == 'adm' && request.resource.data.live == true
+                    && request.resource.data.by == request.auth.uid && request.resource.data.used == false);
       allow update: if signed() && resource.data.used == false && resource.data.exp > request.time
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedName', 'usedAt'])
                     && request.resource.data.used == true && request.resource.data.usedBy == request.auth.uid
@@ -82,7 +85,9 @@ service cloud.firestore {
                     || (general() && request.resource.data.role == 'adm')
                     || (me(uid) && request.resource.data.role == 'gen' && request.resource.data.code == codes().gen)
                     || (me(uid) && inviteOk(request.resource.data));
-      allow update: if dev();
+      allow update: if dev()
+                    || (general() && resource.data.role != 'gen'
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAs']));
       allow delete: if dev() || me(uid) || (general() && resource.data.role != 'gen');
     }
     match /staff_req/{uid} {

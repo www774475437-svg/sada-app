@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -22,6 +23,7 @@ import 'ui/search.dart';
 import 'ui/sheikhs_tab.dart';
 import 'ui/staff.dart' show inviteFromClipboard;
 import 'ui/live_room.dart';
+import 'ui/live_studio.dart';
 
 /// True in the copy built as a file for Android, outside the stores.
 const kSideload = bool.fromEnvironment('APK');
@@ -115,6 +117,16 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, Widg
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) inviteFromClipboard(context);
     });
+    // pictures of single pages, for checking their look (empty in every real build)
+    final shot = kIsWeb && const bool.fromEnvironment('SHOTS') ? (Uri.base.queryParameters['shot'] ?? '') : '';
+    LiveRoom.shotHost = kIsWeb && const bool.fromEnvironment('SHOTS') && Uri.base.queryParameters['host'] == '1';
+    if (shot.isNotEmpty) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (!mounted) return;
+        final page = shot == 'studio' ? const LiveStudioPage() : (shot == 'editor' ? const LiveEditorPage(id: 'p1') : (shot == 'stats' ? const LiveStatsPage() : LiveRoomPage(id: 'abc123')));
+        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
+      });
+    }
   }
 
   @override

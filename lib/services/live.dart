@@ -3,7 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'dart:math' as math;
+
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../data/api.dart';
@@ -12,12 +15,23 @@ import 'player.dart';
 
 /// A live lesson: on now, coming, or kept as a recording.
 class LiveInfo {
-  final String id, title, who, hostName, status, chat, note;
-  final int at, started, ended, dur, size, peak, plays;
+  final String id, title, who, host, hostName, status, chat, note, series, kind, fmt;
+  final int at, started, ended, dur, size, peak, plays, tg, seen, cut, raw, pubAt;
+  final bool pub;
   LiveInfo(Map m)
       : id = '${m['id']}',
         title = '${m['title'] ?? ''}',
         who = '${m['who'] ?? ''}',
+        host = '${m['host'] ?? ''}',
+        series = '${m['series'] ?? ''}',
+        kind = '${m['kind'] ?? 'live'}',
+        fmt = '${m['fmt'] ?? 'mp3'}',
+        pub = (m['pub'] as num?)?.toInt() == 1,
+        tg = (m['tg'] as num?)?.toInt() ?? 0,
+        seen = (m['seen'] as num?)?.toInt() ?? 0,
+        cut = (m['cut'] as num?)?.toInt() ?? 0,
+        raw = (m['raw'] as num?)?.toInt() ?? 0,
+        pubAt = (m['pubAt'] as num?)?.toInt() ?? 0,
         hostName = '${m['hostName'] ?? ''}',
         status = '${m['status'] ?? ''}',
         chat = '${m['chat'] ?? 'all'}',
@@ -30,7 +44,13 @@ class LiveInfo {
         peak = (m['peak'] as num?)?.toInt() ?? 0,
         plays = (m['plays'] as num?)?.toInt() ?? 0;
   bool get isLive => status == 'live';
-  String get audioUrl => '$kApi/live/audio/$id.mp3';
+  bool get isSoon => status == 'soon';
+  bool get isUpload => kind == 'upload';
+  int get when => started > 0 ? started : at;
+
+  /// The address carries the length, so a phone that kept the old copy takes the trimmed one after a cut.
+  String get audioUrl => '$kApi/live/audio/$id.${fmt == 'm4a' ? 'm4a' : 'mp3'}?v=$dur';
+  String get origUrl => '$kApi/live/audio/$id.mp3?orig=1';
 
   /// A steady number for the lesson made of its id, so its place, «heard» and download are kept like a lesson's.
   int get src {
@@ -41,12 +61,26 @@ class LiveInfo {
     return -(h % 900000000) - 100000000;
   }
 
-  static final Series series = Series(-7, 'البثوث المسجّلة', 'مؤسسة صدى السلفية', '', 0, 0, 0, 0);
+  static final Series kept = Series(-7, 'البثوث المسجّلة', 'مؤسسة صدى السلفية', '', 0, 0, 0, 0);
 
   Lesson lesson() {
     final day = DateTime.fromMillisecondsSinceEpoch(started > 0 ? started : at);
     return Lesson(src, -7, null, 0, '$title\n${dur > 0 ? '⏱ ${clock(dur)}\n' : ''}📅 ${day.year}/${day.month}/${day.day}')..url = audioUrl;
   }
+
+  /// The series these recordings make for one sheikh, so the player shows his name and the series.
+  Series seriesFor() => Series(-7, series.isEmpty ? 'من داخل التطبيق' : series, who.isEmpty ? 'مؤسسة صدى السلفية' : who, '', 0, 0, 0, 0);
+}
+
+/// One of the sheikhs who broadcast from the app.
+class LiveHost {
+  final String uid, who;
+  final int n, secs;
+  LiveHost(Map m)
+      : uid = '${m['uid']}',
+        who = '${m['who'] ?? ''}',
+        n = (m['n'] as num?)?.toInt() ?? 0,
+        secs = (m['secs'] as num?)?.toInt() ?? 0;
 }
 
 /// The list of live lessons, fetched when the section opens and now and then after.
@@ -54,6 +88,17 @@ class Lives extends ChangeNotifier {
   Lives._();
   static final Lives I = Lives._();
   List<LiveInfo> live = [], soon = [], past = [];
+  List<LiveHost> hosts = [];
+
+  /// What one sheikh recorded or put up from the app, newest first (the names compared loosely).
+  List<LiveInfo> pastOf(String sheikh) {
+    final k = plain(sheikh).replaceAll(RegExp(r'^(الشيخ|العلامه|فضيله)\s+'), '').trim();
+    if (k.length < 3) return const [];
+    return past.where((l) {
+      final w = plain(l.who).replaceAll(RegExp(r'^(الشيخ|العلامه|فضيله)\s+'), '').trim();
+      return w.isNotEmpty && (w == k || w.contains(k) || k.contains(w));
+    }).toList();
+  }
   bool on = false, loaded = false, failed = false;
   DateTime _at = DateTime(2000);
   Timer? _t;
@@ -73,6 +118,7 @@ class Lives extends ChangeNotifier {
       live = [for (final m in j['live'] as List) LiveInfo(m as Map)];
       soon = [for (final m in j['soon'] as List) LiveInfo(m as Map)];
       past = [for (final m in j['past'] as List) LiveInfo(m as Map)];
+      hosts = [for (final m in (j['hosts'] as List? ?? const [])) LiveHost(m as Map)];
       on = j['on'] == true;
       failed = false;
     } catch (_) {
@@ -151,6 +197,13 @@ class LiveRoom extends ChangeNotifier {
   String? note; // a short line shown for a moment (an error or a change)
   int noteAt = 0;
   bool connected = false, ended = false;
+  int endSeen = 0, endPeak = 0;
+
+  /// How loud the voice is now (0 to 1), read from the call itself many times a second, for the circle that moves with it.
+  final ValueNotifier<double> level = ValueNotifier(0);
+  Timer? _meter;
+  double _lastEnergy = -1;
+  DateTime _lastEnergyAt = DateTime.now();
 
   // listening
   RTCPeerConnection? _sub;
@@ -165,7 +218,8 @@ class LiveRoom extends ChangeNotifier {
   bool speaking = false, micOn = true, invited = false, handUp = false, mutedByHost = false, busy = false;
 
   String get me => Account.I.uid;
-  bool get isHost => me.isNotEmpty && me == host;
+  static bool shotHost = false; // only for pictures of the page
+  bool get isHost => (me.isNotEmpty && me == host) || shotHost;
   bool get canWrite => Account.I.signedIn && (chat == 'all' || (chat == 'staff' && (isHost || Account.I.isStaff)) || (chat == 'off' && isHost));
   Duration get elapsed => started == 0 ? Duration.zero : DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(started));
 
@@ -195,7 +249,7 @@ class LiveRoom extends ChangeNotifier {
       await ws.ready.timeout(const Duration(seconds: 15));
       _wsSub = ws.stream.listen(_onMsg, onDone: _lost, onError: (_) => _lost());
       final tok = await Account.I.token();
-      ws.sink.add(jsonEncode({'t': 'hi', if (tok != null) 'token': tok, 'name': Account.I.name}));
+      ws.sink.add(jsonEncode({'t': 'hi', if (tok != null) 'token': tok, 'name': Account.I.name, 'dev': await _device()}));
       connected = true;
       _tries = 0;
       _ping?.cancel();
@@ -204,6 +258,60 @@ class LiveRoom extends ChangeNotifier {
     } catch (_) {
       _lost();
     }
+  }
+
+  /// One quiet number for this phone, so a listener who leaves and comes back is counted once.
+  static String? _dev;
+  static Future<String> _device() async {
+    if (_dev != null) return _dev!;
+    final p = await SharedPreferences.getInstance();
+    var d = p.getString('live_dev');
+    if (d == null) {
+      final r = math.Random.secure();
+      d = List.generate(16, (_) => r.nextInt(36).toRadixString(36)).join();
+      await p.setString('live_dev', d);
+    }
+    return _dev = d;
+  }
+
+  /// Reads the loudness of what is heard (or said, by the one speaking) from the call's own figures.
+  void _startMeter() {
+    _meter ??= Timer.periodic(const Duration(milliseconds: 110), (_) async {
+      final pc = speaking ? _pub : _sub;
+      if (pc == null) {
+        if (level.value != 0) level.value = 0;
+        return;
+      }
+      try {
+        final rep = await pc.getStats();
+        double? lv;
+        for (final r in rep) {
+          if (r.type != (speaking ? 'media-source' : 'inbound-rtp')) continue;
+          final v = r.values;
+          if (!speaking && '${v['kind'] ?? v['mediaType'] ?? 'audio'}' != 'audio') continue;
+          final a = v['audioLevel'];
+          if (a is num) {
+            lv = math.max(lv ?? 0, a.toDouble());
+            continue;
+          }
+          final e = v['totalAudioEnergy'];
+          if (e is num) {
+            final now = DateTime.now();
+            if (_lastEnergy >= 0) {
+              final dt = now.difference(_lastEnergyAt).inMicroseconds / 1e6;
+              if (dt > 0) lv = math.max(lv ?? 0, math.sqrt(math.max(0, (e - _lastEnergy) / dt)));
+            }
+            _lastEnergy = e.toDouble();
+            _lastEnergyAt = now;
+          }
+        }
+        if (lv != null) {
+          // speech sits low on this scale: lift it so a normal voice fills the circle
+          final x = (math.sqrt(lv.clamp(0, 1)) * 1.6).clamp(0.0, 1.0);
+          level.value = level.value * .45 + x * .55;
+        }
+      } catch (_) {}
+    });
   }
 
   void _lost() {
@@ -273,6 +381,8 @@ class LiveRoom extends ChangeNotifier {
         mutedByHost = o['on'] == true;
         _setMic(!mutedByHost && micOn);
       case 'ended':
+        endSeen = (o['seen'] as num?)?.toInt() ?? endSeen;
+        endPeak = (o['peak'] as num?)?.toInt() ?? endPeak;
         _end();
     }
     notifyListeners();
@@ -293,6 +403,7 @@ class LiveRoom extends ChangeNotifier {
     final pc = await createPeerConnection({'iceServers': _ice, 'sdpSemantics': 'unified-plan', 'bundlePolicy': 'max-bundle'});
     pc.onTrack = (e) {
       heard = true;
+      _startMeter();
       notifyListeners();
     };
     return pc;
@@ -380,7 +491,25 @@ class LiveRoom extends ChangeNotifier {
           track: track, kind: RTCRtpMediaType.RTCRtpMediaTypeAudio, init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendOnly, streams: [_mic!]));
       final offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      final mid = tr.mid;
+      // On the iPhone the transceiver does not tell its mid until asked again, so it is read from the offer itself.
+      var mid = '';
+      try {
+        mid = tr.mid;
+      } catch (_) {}
+      if (mid.isEmpty) {
+        try {
+          for (final t in await pc.getTransceivers()) {
+            if (t.mid.isNotEmpty) {
+              mid = t.mid;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+      if (mid.isEmpty) {
+        final m = RegExp(r'm=audio[\s\S]*?a=mid:(\S+)').firstMatch(offer.sdp ?? '');
+        mid = m?.group(1) ?? '0';
+      }
       final tok = await Account.I.token();
       final r = await http
           .post(Uri.parse('$kApi/live/publish'),
@@ -392,6 +521,7 @@ class LiveRoom extends ChangeNotifier {
       speaking = true;
       invited = false;
       micOn = true;
+      _startMeter();
       try {
         await Helper.setSpeakerphoneOn(true);
       } catch (_) {}
@@ -478,6 +608,8 @@ class LiveRoom extends ChangeNotifier {
     closed = true;
     _ping?.cancel();
     _clock?.cancel();
+    _meter?.cancel();
+    _meter = null;
     await _stopSpeaking(tell: true);
     _closeSub();
     await _wsSub?.cancel();

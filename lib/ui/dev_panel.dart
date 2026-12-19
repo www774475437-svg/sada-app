@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import '../data/api.dart';
 import '../services/account.dart';
 import '../services/notice.dart';
+import '../services/live.dart';
 import 'kit.dart';
+import 'live_studio.dart';
 import 'messages.dart';
 import 'pages.dart';
 import 'parts.dart';
@@ -249,6 +251,20 @@ class _DevPanelState extends State<DevPanel> {
           ),
           GroupCard(title: 'المتابعة', children: [
             GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'إحصائيات المكتبة والاستماع', onTap: () => push(context, const StatsPage())),
+            GroupTile(icon: CupertinoIcons.dot_radiowaves_left_right, title: 'أرقام البث', subtitle: 'كل شيخ: ساعاته ومن حضره ونصيبه، ومن استمع', onTap: () => push(context, const LiveStatsPage())),
+            GroupTile(
+              icon: CupertinoIcons.paperplane_fill,
+              title: 'قناة البثوث في تيليجرام',
+              subtitle: 'تُرسل إليها التسجيلات حين تُنشر',
+              onTap: () async {
+                final cur = await Lives.call('cfg', {});
+                if (!context.mounted) return;
+                final v = await askText(context, 'قناة البثوث', initial: '${cur['channel'] ?? ''}', hint: 'معرّف القناة، أو رقمها مثل -100…');
+                if (v == null || !context.mounted) return;
+                final j = await Lives.call('cfg', {'channel': v.trim()});
+                if (context.mounted) toast(context, j['error'] != null ? '${j['error']}' : 'حُفظت: ${j['channel']}', bad: j['error'] != null);
+              },
+            ),
             GroupTile(icon: CupertinoIcons.list_bullet, title: 'سجل المشرفين', subtitle: 'ما فعله كل مشرف ومتى', onTap: () => push(context, const _LogPage())),
             GroupTile(icon: CupertinoIcons.list_number, title: 'آخر المسجّلين', onTap: () => push(context, const _UsersPage())),
           ]),

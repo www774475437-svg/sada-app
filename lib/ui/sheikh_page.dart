@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../services/live.dart';
+import 'live_studio.dart';
 import 'kit.dart';
 import 'parts.dart';
 
@@ -64,6 +66,30 @@ class _SheikhPageState extends State<SheikhPage> {
               child: LensTabs(items: const ['الأكثر دروسًا', 'الأحدث', 'بالاسم'], selected: _order, onChanged: (i) => setState(() => _order = i)),
             ),
           ],
+          // what he recorded or put up from inside the app, kept apart from the channel's lessons and marked
+          ListenableBuilder(
+            listenable: Lives.I,
+            builder: (context, _) {
+              final mine = Lives.I.pastOf(s.name);
+              if (mine.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 10, 16, 0),
+                    child: Row(children: [
+                      Icon(CupertinoIcons.dot_radiowaves_left_right, size: 18, color: toneOf(context)),
+                      const SizedBox(width: 6),
+                      Text('من داخل التطبيق', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: toneOf(context))),
+                      const Spacer(),
+                      Text('${mine.length}', style: TextStyle(color: mutedOf(context), fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                  ...liveGroups(context, mine),
+                ]),
+              );
+            },
+          ),
           const SizedBox(height: 16),
           if (list.isEmpty)
             const SizedBox(height: 200, child: Nothing(CupertinoIcons.search, 'لا توجد سلسلة بهذا الاسم.'))

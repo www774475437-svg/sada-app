@@ -119,16 +119,19 @@ Future<void> inviteFromClipboard(BuildContext context) async {
 }
 
 /// The developer makes a link for one person and sends it to him.
-Future<void> makeInvite(BuildContext context) async {
-  final kind = await showGlassMenuFrom<String>(context, const [
-    MenuItem('all', 'كل شيء: مشرف عام وإذن البث', CupertinoIcons.star_circle_fill),
-    MenuItem('gen', 'مشرف عام', CupertinoIcons.checkmark_shield_fill),
-    MenuItem('adm', 'مشرف', CupertinoIcons.shield),
-  ]);
+Future<void> makeInvite(BuildContext context, {String? kind0}) async {
+  final dev = Account.I.isDev;
+  final kind = kind0 ??
+      await showGlassMenuFrom<String>(context, [
+        if (dev) const MenuItem('all', 'كل شيء: مشرف عام وإذن البث', CupertinoIcons.checkmark_seal_fill),
+        const MenuItem('sheikh', 'شيخ يبث: له صفحته في البث', CupertinoIcons.mic_circle_fill),
+        if (dev) const MenuItem('gen', 'مشرف عام', CupertinoIcons.checkmark_shield_fill),
+        if (dev) const MenuItem('adm', 'مشرف', CupertinoIcons.shield),
+      ]);
   if (kind == null || !context.mounted) return;
   var liveAs = '';
-  if (kind == 'all') {
-    final s = await askText(context, 'اسم الشيخ الذي يظهر على بثوثه', hint: 'اتركه فارغًا إن لم يكن شيخًا يبث');
+  if (kind == 'all' || kind == 'sheikh') {
+    final s = await pickSheikhName(context, optional: kind == 'all');
     if (s == null || !context.mounted) return;
     liveAs = s.trim();
   }
@@ -138,8 +141,8 @@ Future<void> makeInvite(BuildContext context) async {
   final a = Account.I;
   try {
     await a.db.collection('invites').doc(key).set({
-      'role': kind == 'adm' ? 'adm' : 'gen',
-      'live': kind == 'all',
+      'role': kind == 'adm' || kind == 'sheikh' ? 'adm' : 'gen',
+      'live': kind == 'all' || kind == 'sheikh',
       'liveAs': liveAs,
       'used': false,
       'by': a.uid,
@@ -150,12 +153,94 @@ Future<void> makeInvite(BuildContext context) async {
     if (context.mounted) toast(context, 'تعذّر إنشاء الرابط.', bad: true);
     return;
   }
-  staffLog('رابط دعوة', kind == 'all' ? 'كل شيء' : (kind == 'gen' ? 'مشرف عام' : 'مشرف'));
+  staffLog('رابط دعوة', kind == 'all' ? 'كل شيء' : (kind == 'sheikh' ? 'شيخ يبث: $liveAs' : (kind == 'gen' ? 'مشرف عام' : 'مشرف')));
   final link = '$kApi/join/$key';
   await Clipboard.setData(ClipboardData(text: link));
   if (!context.mounted) return;
   toast(context, 'نُسخ الرابط. يصلح لشخص واحد ويومين فقط.');
-  Share.share('دعوة للإشراف في تطبيق صدى السلفية\nافتح الرابط واتبع الخطوات:\n$link');
+  Share.share(kind == 'sheikh'
+      ? 'دعوة لفضيلة $liveAs ليبث دروسه في تطبيق صدى السلفية\nافتح الرابط واتبع الخطوات:\n$link'
+      : 'دعوة للإشراف في تطبيق صدى السلفية\nافتح الرابط واتبع الخطوات:\n$link');
+}
+
+/// The sheikh's name as it is written on his lessons, chosen from the sheikhs of «صدى» so his recordings
+/// join his own page; or written by hand for a sheikh not yet among them.
+Future<String?> pickSheikhName(BuildContext context, {bool optional = false, String initial = ''}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _SheikhPicker(optional: optional, initial: initial),
+  );
+}
+
+class _SheikhPicker extends StatefulWidget {
+  final bool optional;
+  final String initial;
+  const _SheikhPicker({required this.optional, required this.initial});
+  @override
+  State<_SheikhPicker> createState() => _SheikhPickerState();
+}
+
+class _SheikhPickerState extends State<_SheikhPicker> {
+  late final _q = TextEditingController(text: widget.initial);
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = plain(_q.text).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final list = Library.I.sheikhs.where((s) => words.every(s.key.contains)).take(30).toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: Container(
+          height: MediaQuery.sizeOf(context).height * .72,
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          decoration: BoxDecoration(color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white, borderRadius: BorderRadius.circular(26)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('اسم الشيخ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('اختره من مشايخ صدى لتنضم بثوثه إلى دروسه، أو اكتبه إن لم يكن بينهم.', style: TextStyle(color: mutedOf(context), fontSize: 13, height: 1.6)),
+            const SizedBox(height: 10),
+            SearchPill(controller: _q, hint: 'ابحث أو اكتب الاسم', autofocus: false, onChanged: (_) => setState(() {})),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView(children: [
+                for (final s in list)
+                  ListTile(
+                    leading: NameCircle(s.short, size: 34),
+                    title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${s.lessons} درسًا'),
+                    onTap: () => Navigator.of(context).pop(s.name),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: SoftButton(
+                  label: _q.text.trim().length < 3 ? 'اكتب الاسم' : 'استعمل: ${_q.text.trim()}',
+                  height: 46,
+                  onTap: _q.text.trim().length < 3 ? null : () => Navigator.of(context).pop(_q.text.trim()),
+                ),
+              ),
+              if (widget.optional) ...[
+                const SizedBox(width: 8),
+                SizedBox(width: 110, child: SoftButton(label: 'بلا اسم', soft: true, height: 46, onTap: () => Navigator.of(context).pop(''))),
+              ],
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// The invitations the developer made: who took each one, and cancelling one not yet used.
@@ -380,7 +465,7 @@ class StaffPage extends StatelessWidget {
                           ),
                       ]),
                     ),
-                    if (a.isDev)
+                    if (a.isDev || (a.isGeneral && d.data()['role'] != 'gen'))
                       IconButton(
                         icon: Icon(d.data()['live'] == true ? CupertinoIcons.mic_fill : CupertinoIcons.mic_slash, color: d.data()['live'] == true ? kRed : mutedOf(context)),
                         tooltip: 'إذن البث',
@@ -392,8 +477,8 @@ class StaffPage extends StatelessWidget {
                             staffLog('إيقاف إذن البث', '${d.data()['name']}');
                             return;
                           }
-                          final as = await askText(context, 'اسم الشيخ الذي يظهر على بثوثه', initial: '${d.data()['liveAs'] ?? d.data()['name'] ?? ''}', hint: 'مثل: الشيخ فلان بن فلان');
-                          if (as == null || !context.mounted) return;
+                          final as = await pickSheikhName(context, initial: '${d.data()['liveAs'] ?? ''}');
+                          if (as == null || as.trim().length < 3 || !context.mounted) return;
                           try {
                             await d.reference.update({'live': true, 'liveAs': as.trim()});
                             staffLog('إذن البث', '${d.data()['name']} · ${as.trim()}');
