@@ -108,6 +108,9 @@ class Lesson {
   /// Which piece of its lesson this is, when one lesson came as several recordings (0 when it is whole).
   int part = 0;
 
+  /// A recording kept somewhere else than the lessons' channel (a live lesson): its own address.
+  String? url;
+
   /// The Hijri day alone, as written with the lesson.
   String get day => date.split('–').first.split(' - ').first.trim();
   Lesson(this.src, this.sid, this.number, this.msg, this.cap) {
@@ -128,7 +131,7 @@ class Lesson {
     date = en(d);
   }
   bool get playable => msg != null;
-  String get audioUrl => '$kApi/audio?m=$msg';
+  String get audioUrl => url ?? '$kApi/audio?m=$msg';
   String get telegram => msg != null ? 'https://t.me/$kSortedChannel/$msg' : 'https://t.me/$kSourceChannel/$src';
 
   /// What to call it inside its own series: «الدرس 12», or its own title when it has no number.

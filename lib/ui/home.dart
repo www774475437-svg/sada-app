@@ -9,7 +9,9 @@ import '../services/store.dart';
 import 'assistant.dart';
 import '../services/account.dart';
 import 'messages.dart';
+import '../services/live.dart';
 import 'kit.dart';
+import 'live_tab.dart' show LiveNowCard;
 import 'parts.dart';
 import 'search.dart';
 import 'series_page.dart';
@@ -23,7 +25,7 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Library.I, Store.I, Notice.I]),
+      listenable: Listenable.merge([Library.I, Store.I, Notice.I, Lives.I]),
       builder: (context, _) {
         final lib = Library.I;
         final top = MediaQuery.of(context).padding.top;
@@ -48,6 +50,7 @@ class HomeTab extends StatelessWidget {
             padding: EdgeInsets.only(top: top, bottom: barRoom(context)),
             children: [
               const _Head(),
+              for (final l in Lives.I.live) Padding(padding: const EdgeInsets.only(top: 4), child: LiveNowCard(l)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                 child: _SearchDoor(onTap: () => push(context, const SearchPage())),

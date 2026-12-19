@@ -6,11 +6,13 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'data/api.dart';
 import 'services/account.dart';
 import 'services/downloads.dart';
+import 'services/live.dart';
 import 'services/notice.dart';
 import 'services/store.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
 import 'ui/library_tab.dart';
+import 'ui/live_tab.dart';
 import 'ui/more.dart';
 import 'ui/nav.dart';
 import 'ui/parts.dart' show openLink;
@@ -25,6 +27,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Store.I.load();
   await Downloads.I.load();
+  Lives.I.start();
   try {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.abualathari.sada.audio',
@@ -143,7 +146,10 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           bottomNavigationBar: SafeArea(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const MiniPlayer(),
-              NavBar(
+              ListenableBuilder(
+                listenable: Lives.I,
+                builder: (context, _) => NavBar(
+                liveOn: Lives.I.live.isNotEmpty,
                 selected: _i,
                 collapsed: _small,
                 onExpand: () => setState(() => _small = false),
@@ -152,7 +158,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   final nav = _nav.currentState;
                   nav?.push(MaterialPageRoute(builder: (_) => const SearchPage()));
                 },
-              ),
+              )),
             ]),
           ),
         ),
@@ -168,7 +174,7 @@ class _Tabs extends StatefulWidget {
 
 class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
   int _i = 0;
-  final _scroll = [for (var i = 0; i < 4; i++) ScrollController()];
+  final _scroll = [for (var i = 0; i < 5; i++) ScrollController()];
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
 
   void show(int i) {
@@ -198,8 +204,9 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
           child: IndexedStack(index: _i, children: [
             HomeTab(onAllSheikhs: widget.onAllSheikhs, controller: _scroll[0]),
             SheikhsTab(controller: _scroll[1]),
-            LibraryTab(controller: _scroll[2]),
-            MoreTab(controller: _scroll[3]),
+            LiveTab(controller: _scroll[2]),
+            LibraryTab(controller: _scroll[3]),
+            MoreTab(controller: _scroll[4]),
           ]),
         ),
       );

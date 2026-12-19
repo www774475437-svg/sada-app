@@ -27,6 +27,8 @@ class Account extends ChangeNotifier {
   User? user;
   String name = '';
   String role = ''; // '' a listener, 'adm' a supervisor, 'gen' a general supervisor
+  bool live = false; // may start a live lesson
+  String liveAs = ''; // the sheikh's name shown on his lives
   String _uid = '';
   StreamSubscription? _roleSub;
 
@@ -35,6 +37,7 @@ class Account extends ChangeNotifier {
   bool get isDev => (user?.email ?? '').toLowerCase() == devEmail && (user?.emailVerified ?? false);
   bool get isStaff => isDev || role == 'adm' || role == 'gen';
   bool get isGeneral => isDev || role == 'gen';
+  bool get canLive => isDev || live;
   String get email => user?.email ?? '';
   String get uid => user?.uid ?? '';
   String get roleName => isDev ? 'المطوّر' : (role == 'gen' ? 'مشرف عام' : (role == 'adm' ? 'مشرف' : ''));
@@ -103,6 +106,12 @@ class Account extends ChangeNotifier {
     if (u == null) return;
     _roleSub = db.collection('staff').doc(u.uid).snapshots().listen((d) {
       final r = '${d.data()?['role'] ?? ''}';
+      final lv = d.data()?['live'] == true, la = '${d.data()?['liveAs'] ?? ''}';
+      if (lv != live || la != liveAs) {
+        live = lv;
+        liveAs = la;
+        notifyListeners();
+      }
       if (r != role) {
         role = r;
         _keep();

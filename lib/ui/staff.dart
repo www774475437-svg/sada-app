@@ -146,8 +146,43 @@ class StaffPage extends StatelessWidget {
                         Text('${d.data()['name'] ?? ''}', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
                         Text('${d.data()['role'] == 'gen' ? 'مشرف عام' : 'مشرف'} · ${d.data()['email'] ?? ''}',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: mutedOf(context))),
+                        if (d.data()['live'] == true)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Row(children: [
+                              const Icon(CupertinoIcons.dot_radiowaves_left_right, size: 13, color: kRed),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text('يبث${'${d.data()['liveAs'] ?? ''}'.isEmpty ? '' : ' باسم: ${d.data()['liveAs']}'}',
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kRed, fontWeight: FontWeight.w700)),
+                              ),
+                            ]),
+                          ),
                       ]),
                     ),
+                    if (a.isDev)
+                      IconButton(
+                        icon: Icon(d.data()['live'] == true ? CupertinoIcons.mic_fill : CupertinoIcons.mic_slash, color: d.data()['live'] == true ? kRed : mutedOf(context)),
+                        tooltip: 'إذن البث',
+                        onPressed: () async {
+                          final on = d.data()['live'] == true;
+                          if (on) {
+                            if (!await confirm(context, 'إيقاف إذن البث', 'لن يستطيع «${d.data()['name']}» بدء بث بعد الآن.', yes: 'أوقف', danger: true)) return;
+                            await d.reference.update({'live': false});
+                            staffLog('إيقاف إذن البث', '${d.data()['name']}');
+                            return;
+                          }
+                          final as = await askText(context, 'اسم الشيخ الذي يظهر على بثوثه', initial: '${d.data()['liveAs'] ?? d.data()['name'] ?? ''}', hint: 'مثل: الشيخ فلان بن فلان');
+                          if (as == null || !context.mounted) return;
+                          try {
+                            await d.reference.update({'live': true, 'liveAs': as.trim()});
+                            staffLog('إذن البث', '${d.data()['name']} · ${as.trim()}');
+                            if (context.mounted) toast(context, 'صار يستطيع البث من خانة «البث».');
+                          } catch (_) {
+                            if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
+                          }
+                        },
+                      ),
                     if (a.isDev || d.data()['role'] != 'gen')
                       IconButton(
                         icon: const Icon(CupertinoIcons.minus_circle, color: kRed),

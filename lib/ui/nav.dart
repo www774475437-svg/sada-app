@@ -13,7 +13,7 @@ class NavBar extends StatefulWidget {
   final VoidCallback onAdd;
   final bool collapsed;
   final VoidCallback onExpand;
-  final int badge;
+  final bool liveOn;
   const NavBar(
       {super.key,
       required this.selected,
@@ -21,11 +21,12 @@ class NavBar extends StatefulWidget {
       required this.onAdd,
       required this.collapsed,
       required this.onExpand,
-      this.badge = 0});
+      this.liveOn = false});
 
   static const List<(IconData, String)> items = [
     (CupertinoIcons.house_fill, 'الرئيسية'),
     (CupertinoIcons.mic_fill, 'المشايخ'),
+    (CupertinoIcons.dot_radiowaves_left_right, 'البث'),
     (CupertinoIcons.bookmark_fill, 'مكتبتي'),
     (CupertinoIcons.square_grid_2x2_fill, 'المزيد'),
   ];
@@ -102,14 +103,17 @@ class _NavBarState extends State<NavBar> {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Stack(clipBehavior: Clip.none, children: [
                   _Mark(icon: items[i].$1, color: on ? tone : idle, bump: i == cur ? _gen + 1 : 0),
-                  if (i == 2 && widget.badge > 0)
+                  if (i == 2 && widget.liveOn)
                     PositionedDirectional(
-                      top: -4,
-                      end: -9,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(color: kRed, borderRadius: BorderRadius.circular(10)),
-                        child: Text('${widget.badge}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      top: -2,
+                      end: -5,
+                      child: Pulse(
+                        low: 0.6,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: kRed, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
+                        ),
                       ),
                     ),
                 ]),
