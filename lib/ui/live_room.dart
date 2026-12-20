@@ -4,10 +4,12 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
 import '../services/account.dart';
 import '../services/live.dart';
+import '../services/more.dart';
 import 'kit.dart';
 import 'live_studio.dart';
 import 'parts.dart';
@@ -35,11 +37,15 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
   int _seen = 0, _lastNote = 0;
   bool _askedSpeak = false;
   Set<String> _hands = {};
+  final Set<String> _blocked = {};
 
   @override
   void initState() {
     super.initState();
     _open();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _blocked.addAll(p.getStringList('live_blocked') ?? const []));
+    });
   }
 
   Future<void> _open() async {
@@ -530,7 +536,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
   // ── the talk ──
   Widget _chat(LiveRoom r) {
     final staff = Account.I.isStaff || r.isHost || r.isMod;
-    final list = r.msgs.reversed.toList();
+    final list = r.msgs.reversed.where((m) => !_blocked.contains(m.uid)).toList();
     return Sheet(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: EdgeInsets.zero,
@@ -572,11 +578,35 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
                   reverse: true,
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                   itemCount: list.length,
-                  itemBuilder: (_, i) => _Msg(list[i], me: list[i].uid == r.me, host: list[i].uid == r.host, onLong: staff ? () => _msgMenu(r, list[i]) : null),
+                  itemBuilder: (_, i) => _Msg(list[i], me: list[i].uid == r.me, host: list[i].uid == r.host, onLong: () => staff ? _msgMenu(r, list[i]) : _userMenu(r, list[i])),
                 ),
         ),
       ]),
     );
+  }
+
+  /// Any listener can report a comment to the supervisors, or hide its writer for himself.
+  Future<void> _userMenu(LiveRoom r, LiveMsg m) async {
+    if (m.uid == r.me) return;
+    HapticFeedback.selectionClick();
+    final v = await showGlassMenuFrom<String>(context, [
+      const MenuItem('copy', 'نسخ', CupertinoIcons.doc_on_doc),
+      const MenuItem('report', 'إبلاغ عن التعليق', CupertinoIcons.flag, kRed),
+      const MenuItem('block', 'حجب كاتبه عني', CupertinoIcons.hand_raised_slash),
+    ]);
+    if (!mounted) return;
+    if (v == 'copy') Clipboard.setData(ClipboardData(text: m.text));
+    if (v == 'report') {
+      if (!await ensureAccount(context, why: 'سجّل الدخول ليصل بلاغك.') || !mounted) return;
+      final j = await More.I.call('report', {'kind': 'تعليق في البث', 'title': m.text, 'series': r.title, 'who': r.who, 'note': 'كاتبه: ${m.name}'});
+      if (mounted) toast(context, j['error'] != null ? '${j['error']}' : 'وصل بلاغك إلى المشرفين.', bad: j['error'] != null);
+    }
+    if (v == 'block') {
+      setState(() => _blocked.add(m.uid));
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList('live_blocked', _blocked.toList());
+      if (mounted) toast(context, 'لن تظهر لك تعليقات ${m.name}.');
+    }
   }
 
   Future<void> _msgMenu(LiveRoom r, LiveMsg m) async {
