@@ -15,6 +15,7 @@ import 'kit.dart';
 import 'parts.dart';
 import 'profile.dart';
 import 'sign_in.dart';
+import 'voice.dart';
 
 const kForumRules14 = [
   'الكلام بأدب واحترام، فلا سبّ ولا سخرية من أحد.',
@@ -83,7 +84,7 @@ class _ForumPageState extends State<ForumPage> with WidgetsBindingObserver {
   final _q = TextEditingController();
   final _scroll = ScrollController();
   Timer? _tick;
-  bool _loading = true, _failed = false, _sending = false, _searching = false, _older = true, _readyOpen = false;
+  bool _loading = true, _failed = false, _sending = false, _searching = false, _older = true, _readyOpen = false, _recording = false;
   String? _img; // a picture waiting to be sent, made light
   FMsg? _reply;
   List<FMsg>? _found; // results from the whole forum
@@ -222,6 +223,30 @@ class _ForumPageState extends State<ForumPage> with WidgetsBindingObserver {
     Forum.I.me = {...Forum.I.me, 'left': j['left']};
     await _poll();
     if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
+  Future<void> _voice() async {
+    if (!await ensureAccount(context, why: 'سجّل الدخول لترسل رسالة صوتية.') || !mounted) return;
+    if (!Store.I.forumOk) {
+      if (!await confirm(context, 'قواعد المنتدى', '${forumRulesText()}\n\nبالكتابة توافق على هذه القواعد.', yes: 'أوافق')) return;
+      Store.I.agreeForum();
+      if (!mounted) return;
+    }
+    setState(() => _recording = true);
+  }
+
+  Future<void> _sendVoice(String b64, int secs) async {
+    final j = await Forum.I.call('send', {'voice': b64, 'dur': secs, if (_reply != null) 'rid': _reply!.id});
+    if (!mounted) return;
+    setState(() => _recording = false);
+    if (j['error'] != null) {
+      toast(context, '${j['error']}', bad: true);
+      return;
+    }
+    setState(() => _reply = null);
+    if (j['pending'] == true) toast(context, 'وصلت رسالتك، وتظهر بعد موافقة المشرف.');
+    Forum.I.me = {...Forum.I.me, 'left': j['left']};
+    await _poll();
   }
 
   Future<void> _menu(BuildContext bctx, FMsg m) async {
@@ -462,7 +487,7 @@ class _ForumPageState extends State<ForumPage> with WidgetsBindingObserver {
             child: Row(children: [
               Icon(CupertinoIcons.reply, size: 16, color: toneOf(context)),
               const SizedBox(width: 8),
-              Expanded(child: Text('ردّ على ${_reply!.name}: ${_reply!.text.isEmpty ? 'صورة' : _reply!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+              Expanded(child: Text('ردّ على ${_reply!.name}: ${_reply!.text.isEmpty ? (_reply!.voice > 0 ? 'رسالة صوتية' : 'صورة') : _reply!.text}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
               IconButton(icon: const Icon(CupertinoIcons.xmark, size: 16), onPressed: () => setState(() => _reply = null)),
             ]),
           ),
@@ -478,8 +503,12 @@ class _ForumPageState extends State<ForumPage> with WidgetsBindingObserver {
             ]),
           ),
         const SizedBox(height: 4),
+        if (_recording)
+          VoiceRecorder(onSend: _sendVoice, onCancel: () => setState(() => _recording = false))
+        else
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           IconButton(tooltip: 'صورة', icon: Icon(CupertinoIcons.photo_on_rectangle, color: toneOf(context)), onPressed: _pick),
+          IconButton(tooltip: 'رسالة صوتية', icon: Icon(CupertinoIcons.mic, color: toneOf(context)), onPressed: _voice),
           Expanded(
             child: TextField(
               controller: _text,
@@ -597,6 +626,7 @@ class FCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(m.text, style: TextStyle(fontSize: 16.5, height: 1.8, color: inkOf(context))),
                 ),
+              if (m.voice > 0) VoiceView(m.voice, m.dur),
               if (m.img > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),

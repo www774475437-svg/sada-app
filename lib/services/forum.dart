@@ -13,7 +13,7 @@ import 'more.dart';
 
 /// One message of the forum.
 class FMsg {
-  final int id, img, rid, at, lv, ph;
+  final int id, img, rid, at, lv, ph, voice, dur;
   final String uid, name, role, text, rname, rtext;
   final bool flagged;
   FMsg(Map m)
@@ -23,6 +23,8 @@ class FMsg {
         at = (m['at'] as num? ?? 0).toInt(),
         lv = (m['lv'] as num? ?? 0).toInt(),
         ph = (m['ph'] as num? ?? 0).toInt(),
+        voice = (m['voice'] as num? ?? 0).toInt(),
+        dur = (m['dur'] as num? ?? 0).toInt(),
         uid = '${m['uid'] ?? ''}',
         name = '${m['name'] ?? ''}',
         role = '${m['role'] ?? ''}',
@@ -30,7 +32,7 @@ class FMsg {
         rname = '${m['rname'] ?? ''}',
         rtext = '${m['rtext'] ?? ''}',
         flagged = m['flag'] == 1;
-  Map<String, dynamic> toMap() => {'id': id, 'img': img, 'rid': rid, 'at': at, 'lv': lv, 'ph': ph, 'uid': uid, 'name': name, 'role': role, 'text': text, 'rname': rname, 'rtext': rtext};
+  Map<String, dynamic> toMap() => {'id': id, 'img': img, 'voice': voice, 'dur': dur, 'rid': rid, 'at': at, 'lv': lv, 'ph': ph, 'uid': uid, 'name': name, 'role': role, 'text': text, 'rname': rname, 'rtext': rtext};
 
   String get badge => role == 'dev' ? 'المطوّر' : (role == 'gen' ? 'مشرف عام' : (role == 'adm' ? 'مشرف' : ''));
 
