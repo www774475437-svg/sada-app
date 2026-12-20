@@ -970,7 +970,7 @@ Future<bool> confirm(BuildContext c, String title, String body, {String? yes, bo
 }
 
 /// Asks for one line of text.
-Future<String?> askText(BuildContext c, String title, {String initial = '', String hint = '', TextInputType? type}) {
+Future<String?> askText(BuildContext c, String title, {String initial = '', String hint = '', TextInputType? type, int lines = 1}) {
   final ctl = TextEditingController(text: initial);
   return showDialog<String>(
     context: c,
@@ -979,9 +979,11 @@ Future<String?> askText(BuildContext c, String title, {String initial = '', Stri
       content: TextField(
         controller: ctl,
         autofocus: true,
-        keyboardType: type,
+        keyboardType: lines > 1 ? TextInputType.multiline : type,
+        minLines: 1,
+        maxLines: lines,
         decoration: InputDecoration(hintText: hint),
-        onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        onSubmitted: lines > 1 ? null : (v) => Navigator.pop(ctx, v.trim()),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),

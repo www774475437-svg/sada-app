@@ -7,6 +7,7 @@ import '../services/downloads.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
+import 'reports.dart';
 import 'parts.dart';
 
 /// The strip above the main bar while a lesson is open: its name, a thin line of its progress,
@@ -314,6 +315,14 @@ class _PlayerSheetState extends State<_PlayerSheet> {
               ),
               _Chip(icon: CupertinoIcons.stop_fill, label: 'إغلاق', onTap: p.close),
             ]),
+            if (s.sid > 0) ...[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed: () => reportLesson(context, s, l),
+                icon: Icon(CupertinoIcons.flag, size: 15, color: mutedOf(context)),
+                label: Text(l.vby.isEmpty ? 'إبلاغ عن خطأ في هذا الدرس' : 'موثّق · إبلاغ عن خطأ', style: TextStyle(color: mutedOf(context), fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ],
           ]),
         );
       },

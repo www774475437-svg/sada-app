@@ -56,12 +56,15 @@ jobs:
       - name: Check the code
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
       - name: Build APK (the copy installed from a file)
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
+        # a copy for each kind of phone: the new phones (64-bit) and the old (32-bit); each phone downloads only its own
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=APK=true
       - name: Build the bundle for Google Play
         run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
       - name: Rename
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk sada.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk sada.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk sada-old.apk
+          ls -la sada.apk sada-old.apk
           cp build/app/outputs/bundle/release/app-release.aab sada-${{ github.run_number }}.aab
       - name: Publish as latest release
         uses: softprops/action-gh-release@v2
@@ -71,4 +74,5 @@ jobs:
           make_latest: true
           files: |
             sada.apk
+            sada-old.apk
             sada-${{ github.run_number }}.aab

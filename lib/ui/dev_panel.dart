@@ -9,6 +9,7 @@ import '../services/notice.dart';
 import '../services/live.dart';
 import 'kit.dart';
 import 'live_studio.dart';
+import 'reports.dart';
 import 'messages.dart';
 import 'pages.dart';
 import 'parts.dart';
@@ -183,6 +184,7 @@ class _DevPanelState extends State<DevPanel> {
               onTap: () => push(context, const StaffPage()),
             ),
             GroupTile(icon: CupertinoIcons.link, title: 'روابط دعوة المشرفين', subtitle: 'رابط لشخص واحد يصير به مشرفًا', onTap: () => push(context, const InvitesPage())),
+            GroupTile(icon: CupertinoIcons.mic_circle_fill, color: kRed, title: 'أضف شيخًا', subtitle: 'تختار اسمه، فيُصنع له رابط خاص: يضغطه فينزّل التطبيق وتصير له صفحته ودروسه والبث', onTap: () => makeInvite(context, kind0: 'sheikh')),
             GroupTile(icon: CupertinoIcons.number, title: 'رموز الإشراف', subtitle: 'رمز الطلب ورمز المشرف العام', onTap: _codes),
             GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', onTap: () => push(context, const InboxPage())),
             GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
@@ -251,6 +253,8 @@ class _DevPanelState extends State<DevPanel> {
           ),
           GroupCard(title: 'المتابعة', children: [
             GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'إحصائيات المكتبة والاستماع', onTap: () => push(context, const StatsPage())),
+            GroupTile(icon: CupertinoIcons.exclamationmark_bubble_fill, title: 'بلاغات الدروس', subtitle: 'الرد عليها، وتصديرها ملفًا', onTap: () => push(context, const LessonReportsPage())),
+            GroupTile(icon: CupertinoIcons.checkmark_seal_fill, color: kGreen, title: 'سجلّ التوثيق', subtitle: 'من وثّق أي درس، وكم', onTap: () => push(context, const VerifyLogPage())),
             GroupTile(icon: CupertinoIcons.dot_radiowaves_left_right, title: 'أرقام البث', subtitle: 'كل شيخ: ساعاته ومن حضره ونصيبه، ومن استمع', onTap: () => push(context, const LiveStatsPage())),
             GroupTile(
               icon: CupertinoIcons.paperplane_fill,

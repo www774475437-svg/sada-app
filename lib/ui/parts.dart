@@ -5,10 +5,13 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
+import '../services/account.dart';
+import '../services/more.dart';
 import '../services/downloads.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
+import 'reports.dart';
 import 'series_page.dart';
 import 'sheikh_page.dart';
 
@@ -460,6 +463,9 @@ Future<void> lessonMenu(BuildContext c, Offset at, Series s, Lesson l, {VoidCall
     MenuItem(4, Store.I.inAnyList(l.src) ? 'تعديل القوائم' : 'إضافة إلى قائمة', CupertinoIcons.text_badge_plus),
     MenuItem(1, fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة', fav ? CupertinoIcons.star_slash : CupertinoIcons.star),
     const MenuItem(2, 'مشاركة الدرس', CupertinoIcons.share),
+    if (s.sid > 0 && (Account.I.isStaff || (Account.I.liveAs.isNotEmpty && More.bare(Account.I.liveAs) == More.bare(s.who))))
+      MenuItem(6, l.vby.isEmpty ? 'وثّقه: الشيخ والسلسلة والترتيب صحيحة' : 'ألغِ توثيقه (وثّقه ${l.vby})', l.vby.isEmpty ? CupertinoIcons.checkmark_seal : CupertinoIcons.xmark_seal, l.vby.isEmpty ? kGreen : null),
+    if (s.sid > 0) const MenuItem(5, 'إبلاغ عن خطأ في الدرس', CupertinoIcons.flag),
   ]);
   if (!c.mounted || v == null) return;
   switch (v) {
@@ -481,6 +487,13 @@ Future<void> lessonMenu(BuildContext c, Offset at, Series s, Lesson l, {VoidCall
       }
     case 4:
       chooseList(c, at, s, l);
+    case 5:
+      reportLesson(c, s, l);
+    case 6:
+      if (await verifyLesson(c, s, l, l.vby.isEmpty) && c.mounted) {
+        toast(c, l.vby.isEmpty ? 'أُلغي التوثيق' : 'وُثّق الدرس');
+        More.I.changed();
+      }
   }
 }
 

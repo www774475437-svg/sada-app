@@ -14,6 +14,8 @@ import 'assistant.dart';
 import 'library_tab.dart';
 import 'messages.dart';
 import 'kit.dart';
+import 'reports.dart';
+import '../services/more.dart';
 import 'parts.dart';
 import 'pages.dart';
 import 'sign_in.dart';
@@ -67,7 +69,7 @@ class _MoreTabState extends State<MoreTab> {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     return ListenableBuilder(
-      listenable: Listenable.merge([Account.I, Store.I, Notice.I, Downloads.I]),
+      listenable: Listenable.merge([Account.I, Store.I, Notice.I, Downloads.I, More.I]),
       builder: (context, _) {
         final a = Account.I;
         return ListView(
@@ -165,6 +167,14 @@ class _MoreTabState extends State<MoreTab> {
                   onTap: () => pushOver(context, const ForumPage()),
                 ),
               GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل المساعد', subtitle: 'يدلّك على الدرس بكلامك', onTap: () => pushOver(context, const AssistantPage())),
+              if (a.signedIn)
+                GroupTile(
+                  icon: CupertinoIcons.tray_arrow_down_fill,
+                  title: 'بلاغاتي وأسئلتي',
+                  subtitle: More.I.replies + More.I.answers > 0 ? 'وصلك ${fig(More.I.replies + More.I.answers)} رد جديد' : 'ما أبلغت عنه، وما سألت المشايخ، وردودهم',
+                  trailing: More.I.replies + More.I.answers > 0 ? const Icon(CupertinoIcons.circle_fill, color: kRed, size: 10) : null,
+                  onTap: () => push(context, const MyRepliesPage()),
+                ),
             ]),
 
             GroupCard(title: 'الاستماع', children: [
@@ -198,6 +208,13 @@ class _MoreTabState extends State<MoreTab> {
                 ),
                 if (a.isGeneral) GroupTile(icon: CupertinoIcons.checkmark_shield_fill, title: 'المشرفون وطلبات الإشراف', onTap: () => push(context, const StaffPage())),
                 if (a.isGeneral) GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', onTap: () => editNotice(context)),
+                GroupTile(
+                  icon: CupertinoIcons.exclamationmark_bubble_fill,
+                  title: 'بلاغات الدروس',
+                  subtitle: More.I.open > 0 ? '${fig(More.I.open)} بلاغًا ينتظر' : 'أخطاء أبلغ عنها المستمعون، والرد عليهم، وتصديرها ملفًا',
+                  onTap: () => push(context, const LessonReportsPage()),
+                ),
+                GroupTile(icon: CupertinoIcons.checkmark_seal_fill, color: kGreen, title: 'سجلّ التوثيق', subtitle: 'من وثّق أي درس', onTap: () => push(context, const VerifyLogPage())),
                 GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
                 GroupTile(icon: CupertinoIcons.chart_bar_alt_fill, title: 'الإحصائيات', onTap: () => push(context, const StatsPage())),
                 if (a.isDev) GroupTile(icon: CupertinoIcons.hammer_fill, title: 'خانة المطوّر', onTap: () => push(context, const DevPanel())),

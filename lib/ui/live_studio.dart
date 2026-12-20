@@ -16,6 +16,8 @@ import 'kit.dart';
 import 'live_room.dart';
 import 'live_tab.dart';
 import 'parts.dart';
+import 'reports.dart';
+import '../services/more.dart';
 import 'sign_in.dart';
 
 // ═══════════════════ the sheikh's page in the live section ═══════════════════
@@ -138,6 +140,20 @@ class _LiveStudioPageState extends State<LiveStudioPage> {
             onTap: other ? null : () => uploadLiveFile(context).then((_) => _load()),
           ),
         ]),
+      GroupCard(title: 'الناس', children: [
+        GroupTile(
+          icon: CupertinoIcons.question_circle_fill,
+          title: 'أسئلة الناس',
+          subtitle: !other && More.I.asks > 0 ? '${fig(More.I.asks)} سؤالًا ينتظر جوابك' : 'ما كتبه الناس إليك من «اسأل الشيخ»',
+          onTap: () => push(context, SheikhQuestionsPage(host: other ? widget.uid : null)),
+        ),
+        GroupTile(
+          icon: CupertinoIcons.person_2_fill,
+          title: 'مشرفو التعليقات',
+          subtitle: 'يحذفون التعليقات، ويفتحونها ويغلقونها، ويجيبون الأسئلة. تضيفهم بضغطة مطوّلة على تعليق أحدهم في البث',
+          onTap: () => push(context, _ModsPage(host: other ? widget.uid : null)),
+        ),
+      ]),
       for (final l in live) LiveNowCard(l),
       if (drafts.isNotEmpty)
         GroupCard(title: 'لم تُنشر بعد (${drafts.length})', children: [
@@ -1211,3 +1227,56 @@ class _PersonPageState extends State<_PersonPage> {
   }
 }
 
+
+
+/// Those the sheikh set over his comments.
+class _ModsPage extends StatefulWidget {
+  final String? host;
+  const _ModsPage({this.host});
+  @override
+  State<_ModsPage> createState() => _ModsPageState();
+}
+
+class _ModsPageState extends State<_ModsPage> {
+  List<Map>? list;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load([Map<String, dynamic> extra = const {}]) async {
+    final j = await Lives.call('mods', {if (widget.host != null) 'host': widget.host, ...extra});
+    if (mounted) setState(() => list = [for (final m in (j['list'] as List? ?? const [])) m as Map]);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('مشرفو التعليقات')),
+        body: list == null
+            ? const Waiting()
+            : ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                  child: Text('في البث: اضغط مطوّلًا على تعليق من تريده، ثم «اجعله مشرفًا على التعليقات». فيحذف التعليقات المخالفة، ويفتحها ويغلقها، ويجيب أسئلة الناس معك.',
+                      style: TextStyle(color: mutedOf(context), fontSize: 13, height: 1.7)),
+                ),
+                if (list!.isEmpty)
+                  const Padding(padding: EdgeInsets.only(top: 40), child: Nothing(CupertinoIcons.person_2, 'لا مشرفين بعد.'))
+                else
+                  GroupCard(children: [
+                    for (final m in list!)
+                      GroupTile(
+                        icon: CupertinoIcons.person_fill,
+                        title: '${m['name']}',
+                        trailing: IconButton(
+                          icon: const Icon(CupertinoIcons.xmark_circle_fill, color: kRed),
+                          onPressed: () async {
+                            if (await confirm(context, 'إزالة المشرف', 'لا يبقى «${m['name']}» مشرفًا على تعليقاتك.', yes: 'أزله', danger: true)) _load({'uid': m['uid'], 'on': false});
+                          },
+                        ),
+                      ),
+                  ]),
+              ]),
+      );
+}

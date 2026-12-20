@@ -34,6 +34,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
   late final AnimationController _beat = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   int _seen = 0, _lastNote = 0;
   bool _askedSpeak = false;
+  Set<String> _hands = {};
 
   @override
   void initState() {
@@ -71,6 +72,17 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
       HapticFeedback.mediumImpact();
     }
     if (!r.invited) _askedSpeak = false;
+    // the sheikh hears of each new raised hand at once, without opening the list
+    if (r.isHost) {
+      final now = {for (final h in r.hands) '${h['uid']}'};
+      for (final h in r.hands) {
+        if (!_hands.contains('${h['uid']}') && mounted) {
+          HapticFeedback.lightImpact();
+          toast(context, '${h['name']} رفع يده');
+        }
+      }
+      _hands = now;
+    }
     if (r.msgs.length != _seen) {
       final grew = r.msgs.length > _seen;
       _seen = r.msgs.length;
@@ -517,7 +529,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
 
   // ── the talk ──
   Widget _chat(LiveRoom r) {
-    final staff = Account.I.isStaff || r.isHost;
+    final staff = Account.I.isStaff || r.isHost || r.isMod;
     final list = r.msgs.reversed.toList();
     return Sheet(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -530,7 +542,20 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
             const SizedBox(width: 6),
             const Text('المجلس', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             const Spacer(),
-            if (r.chat != 'all')
+            if (r.isMod && !r.isHost && !r.ended)
+              TopPill(
+                icon: r.chat == 'off' ? CupertinoIcons.nosign : CupertinoIcons.chat_bubble_2,
+                label: r.chat == 'all' ? 'التعليقات للجميع' : (r.chat == 'staff' ? 'للمشرفين' : 'مغلقة'),
+                onTap: () async {
+                  final v = await showGlassMenuFrom<String>(context, [
+                    const MenuItem('all', 'التعليقات للجميع', CupertinoIcons.chat_bubble_2_fill),
+                    const MenuItem('staff', 'للمشرفين فقط', CupertinoIcons.person_2_fill),
+                    const MenuItem('off', 'أغلق التعليقات', CupertinoIcons.nosign, kRed),
+                  ]);
+                  if (v != null) r.setChat(v);
+                },
+              )
+            else if (r.chat != 'all')
               Text(r.chat == 'staff' ? 'الكتابة للمشرفين الآن' : 'التعليقات مغلقة الآن', style: TextStyle(color: mutedOf(context), fontSize: 12.5)),
           ]),
         ),
@@ -558,10 +583,16 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
     HapticFeedback.selectionClick();
     final v = await showGlassMenuFrom<String>(context, [
       const MenuItem('copy', 'نسخ', CupertinoIcons.doc_on_doc),
+      if (r.isHost && m.uid.isNotEmpty && m.uid != r.me && m.uid != r.host) const MenuItem('mod', 'اجعله مشرفًا على التعليقات', CupertinoIcons.person_badge_plus),
       const MenuItem('del', 'احذف التعليق', CupertinoIcons.trash, kRed),
     ]);
     if (v == 'copy') Clipboard.setData(ClipboardData(text: m.text));
     if (v == 'del') r.deleteMsg(m.id);
+    if (v == 'mod' && mounted) {
+      if (!await confirm(context, 'مشرف التعليقات', '«${m.name}» يحذف التعليقات، ويفتحها ويغلقها في بثوثك، ويجيب أسئلة الناس معك. وتزيله من صفحتك متى شئت.', yes: 'اجعله مشرفًا')) return;
+      final j = await Lives.call('mods', {'uid': m.uid, 'name': m.name, 'on': true});
+      if (mounted) toast(context, j['error'] != null ? '${j['error']}' : 'صار «${m.name}» مشرفًا على تعليقاتك. يظهر له ذلك حين يدخل البث القادم.', bad: j['error'] != null);
+    }
   }
 
   Widget _input(LiveRoom r) {

@@ -111,6 +111,9 @@ class Lesson {
   /// A recording kept somewhere else than the lessons' channel (a live lesson): its own address.
   String? url;
 
+  /// Who of the supervisors confirmed this lesson is in its right place (its sheikh, series and order); empty when none yet.
+  String vby = '';
+
   /// The Hijri day alone, as written with the lesson.
   String get day => date.split('–').first.split(' - ').first.trim();
   Lesson(this.src, this.sid, this.number, this.msg, this.cap) {
@@ -231,7 +234,7 @@ class Library extends ChangeNotifier {
     final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     final list = [
       for (final i in (m['items'] as List))
-        Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')
+        Lesson((i[0] as num).toInt(), sid, (i[1] as num?)?.toInt(), (i[2] as num?)?.toInt(), '${i[3] ?? ''}')..vby = (i as List).length > 4 ? '${i[4] ?? ''}' : ''
     ];
     final seen = <int, int>{};
     for (final l in list) {

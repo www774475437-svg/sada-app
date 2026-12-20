@@ -8,6 +8,9 @@ import '../services/downloads.dart';
 import '../services/player.dart';
 import '../services/store.dart';
 import 'kit.dart';
+import 'reports.dart';
+import '../services/account.dart';
+import '../services/more.dart';
 import 'parts.dart';
 import 'sheikh_page.dart';
 
@@ -70,6 +73,9 @@ class _SeriesPageState extends State<SeriesPage> {
     Player.I.open(widget.s, all, first);
   }
 
+  bool _verifying = false;
+  bool get _canVerify => widget.s.sid > 0 && (Account.I.isStaff || (Account.I.liveAs.isNotEmpty && More.bare(Account.I.liveAs) == More.bare(widget.s.who)));
+
   void _menu(Lesson l, Offset at) => lessonMenu(context, at, widget.s, l, onPlay: () => _play(l));
 
   @override
@@ -95,6 +101,15 @@ class _SeriesPageState extends State<SeriesPage> {
               );
             },
           ),
+          if (_canVerify)
+            IconButton(
+              tooltip: 'التوثيق',
+              icon: Icon(_verifying ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.checkmark_seal, color: _verifying ? kGreen : inkOf(context)),
+              onPressed: () {
+                setState(() => _verifying = !_verifying);
+                toast(context, _verifying ? 'وضع التوثيق: اضغط علامة كل درس صحيح الشيخ والسلسلة والترتيب' : 'انتهى وضع التوثيق');
+              },
+            ),
           IconButton(
             tooltip: 'مشاركة',
             icon: const Icon(CupertinoIcons.share),
@@ -104,7 +119,7 @@ class _SeriesPageState extends State<SeriesPage> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([Player.I, Store.I, Downloads.I]),
+        listenable: Listenable.merge([Player.I, Store.I, Downloads.I, More.I]),
         builder: (context, _) {
           final cur = Player.I.current;
           return ListView(
@@ -146,6 +161,16 @@ class _SeriesPageState extends State<SeriesPage> {
                 const SizedBox(height: 260, child: Nothing(CupertinoIcons.waveform, 'لم تُضف دروس هذه السلسلة بعد.'))
               else ...[
                 _Avail(s, all),
+                if (all.any((l) => l.vby.isNotEmpty) || _verifying)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 0),
+                    child: Row(children: [
+                      const VerifiedMark(size: 17),
+                      const SizedBox(width: 6),
+                      Text('وثّق المشرفون ${fig(all.where((l) => l.vby.isNotEmpty).length)} من ${fig(all.length)}',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: mutedOf(context))),
+                    ]),
+                  ),
                 const SizedBox(height: 10),
                 RowsCard(indent: 64, children: [
                   for (final l in all) _row(l, cur?.src == l.src),
@@ -181,7 +206,11 @@ class _SeriesPageState extends State<SeriesPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name,
+                Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: name),
+                      if (l.vby.isNotEmpty) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsetsDirectional.only(start: 5), child: VerifiedMark(size: 15))),
+                    ]),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? tone : null, height: 1.45)),
@@ -191,6 +220,15 @@ class _SeriesPageState extends State<SeriesPage> {
                 ],
               ]),
             ),
+            if (_verifying)
+              IconButton(
+                tooltip: l.vby.isEmpty ? 'وثّقه' : 'وثّقه ${l.vby}',
+                icon: Icon(l.vby.isEmpty ? CupertinoIcons.checkmark_seal : CupertinoIcons.checkmark_seal_fill, size: 24, color: l.vby.isEmpty ? mutedOf(context) : kGreen),
+                onPressed: () async {
+                  if (await verifyLesson(context, widget.s, l, l.vby.isEmpty)) More.I.changed();
+                },
+              )
+            else
             Builder(
               builder: (bctx) => IconButton(
                 visualDensity: VisualDensity.compact,

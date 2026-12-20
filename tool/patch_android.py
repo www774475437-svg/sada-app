@@ -29,6 +29,9 @@ manifest.write_text(m, encoding="utf-8")
 kts = Path("android/app/build.gradle.kts")
 g = kts.read_text(encoding="utf-8")
 g = g.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
+# the app's native parts are kept compressed inside the file: the download is about half as large, and nothing is lost
+if "useLegacyPackaging" not in g:
+    g = g.replace("android {", "android {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }", 1)
 # the release key: kept hidden on the build machine, never in the code
 import os
 key, pw = os.environ.get("KEY_PATH"), os.environ.get("KEY_PASS")

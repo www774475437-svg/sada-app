@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../services/live.dart';
 import 'live_studio.dart';
+import '../services/more.dart';
+import 'live_room.dart';
+import 'reports.dart';
 import 'kit.dart';
 import 'parts.dart';
 
@@ -18,6 +21,68 @@ class SheikhPage extends StatefulWidget {
 class _SheikhPageState extends State<SheikhPage> {
   final _q = TextEditingController();
   int _order = 0; // 0 most lessons, 1 newest, 2 by name
+  Map<String, dynamic> _info = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    // one small request: followers, whether he broadcasts now, whether he can be asked
+    More.I.sheikh(widget.s.name).then((j) {
+      if (mounted) setState(() => _info = j);
+    });
+  }
+
+  Widget _people() {
+    final s = widget.s;
+    final followers = (_info['followers'] as num?)?.toInt() ?? 0;
+    final live = _info['live'] as Map?;
+    final canAsk = '${_info['host'] ?? ''}'.isNotEmpty;
+    return ListenableBuilder(
+      listenable: More.I,
+      builder: (context, _) {
+        final on = More.I.following(s.name);
+        return Column(children: [
+          const SizedBox(height: 6),
+          Text(followers == 0 ? 'كن أول متابعيه' : '${fig(followers)} متابعًا', style: TextStyle(color: mutedOf(context), fontSize: 13.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              Expanded(
+                child: SoftButton(
+                  label: on ? 'تتابعه' : 'تابِع',
+                  icon: on ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
+                  soft: on,
+                  height: 46,
+                  onTap: () async {
+                    final n = await More.I.follow(s.name, !on);
+                    if (!mounted) return;
+                    if (n != null) setState(() => _info = {..._info, 'followers': n});
+                    toast(context, !on ? 'تتابعه الآن: يصلك إشعار حين يبث' : 'ألغيت المتابعة');
+                  },
+                ),
+              ),
+              if (canAsk) ...[
+                const SizedBox(width: 10),
+                Expanded(child: SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.question_circle, soft: true, height: 46, onTap: () => askSheikh(context, s.name))),
+              ],
+            ]),
+          ),
+          if (live != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SoftButton(
+                label: 'يبث الآن: ${live['title']}',
+                icon: CupertinoIcons.dot_radiowaves_left_right,
+                color: kRed,
+                height: 48,
+                onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LiveRoomPage(id: '${live['id']}'))),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -45,6 +110,7 @@ class _SheikhPageState extends State<SheikhPage> {
             padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Text(s.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.5)),
           ),
+          _people(),
           const SizedBox(height: 14),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

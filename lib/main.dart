@@ -8,6 +8,7 @@ import 'data/api.dart';
 import 'services/account.dart';
 import 'services/downloads.dart';
 import 'services/live.dart';
+import 'services/more.dart';
 import 'services/notice.dart';
 import 'services/push.dart';
 import 'services/store.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
   Account.I.init();
   Notice.I.start();
   Push.I.start();
+  More.I.load();
   runApp(const SadaApp());
 }
 
@@ -116,6 +118,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, Widg
     });
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) inviteFromClipboard(context);
+    });
+    // one light request: did a reply come to his reports or questions?
+    Future.delayed(const Duration(seconds: 5), () async {
+      await More.I.checkInbox();
+      final n = More.I.replies + More.I.answers;
+      if (n > 0 && mounted) toast(context, 'وصلك $n رد على بلاغاتك وأسئلتك. تجده في «المزيد».');
     });
     // pictures of single pages, for checking their look (empty in every real build)
     final shot = kIsWeb && const bool.fromEnvironment('SHOTS') ? (Uri.base.queryParameters['shot'] ?? '') : '';

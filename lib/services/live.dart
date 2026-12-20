@@ -196,7 +196,7 @@ class LiveRoom extends ChangeNotifier {
   final List<LiveMsg> msgs = [];
   String? note; // a short line shown for a moment (an error or a change)
   int noteAt = 0;
-  bool connected = false, ended = false;
+  bool connected = false, ended = false, isMod = false;
   int endSeen = 0, endPeak = 0;
 
   /// How loud the voice is now (0 to 1), read from the call itself many times a second, for the circle that moves with it.
@@ -262,6 +262,7 @@ class LiveRoom extends ChangeNotifier {
 
   /// One quiet number for this phone, so a listener who leaves and comes back is counted once.
   static String? _dev;
+  static Future<String> device() => _device();
   static Future<String> _device() async {
     if (_dev != null) return _dev!;
     final p = await SharedPreferences.getInstance();
@@ -380,6 +381,8 @@ class LiveRoom extends ChangeNotifier {
       case 'mute':
         mutedByHost = o['on'] == true;
         _setMic(!mutedByHost && micOn);
+      case 'mod':
+        isMod = true;
       case 'ended':
         endSeen = (o['seen'] as num?)?.toInt() ?? endSeen;
         endPeak = (o['peak'] as num?)?.toInt() ?? endPeak;
