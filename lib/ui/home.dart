@@ -8,8 +8,9 @@ import '../services/player.dart';
 import '../services/store.dart';
 import 'assistant.dart';
 import '../services/account.dart';
-import 'messages.dart';
+import '../services/forum.dart';
 import '../services/live.dart';
+import 'forum.dart';
 import 'kit.dart';
 import 'live_tab.dart' show LiveNowCard;
 import 'parts.dart';
@@ -319,20 +320,23 @@ class _ForumDoor extends StatelessWidget {
   const _ForumDoor();
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([Notice.I, Account.I]),
+        listenable: Listenable.merge([Forum.I, Account.I]),
         builder: (context, _) {
-          final open = Notice.I.forumOpen;
-          if (!open && !Account.I.isStaff) return const SizedBox.shrink();
+          if (Forum.I.hidden && !Account.I.isStaff) return const SizedBox.shrink();
+          final n = Forum.I.unread;
           return Stack(clipBehavior: Clip.none, children: [
-            GlassCircle(CupertinoIcons.chat_bubble_2_fill, size: 46, color: open ? kRed : mutedOf(context), tip: 'المنتدى', onTap: () => pushOver(context, const ForumPage())),
-            if (open)
+            GlassCircle(CupertinoIcons.chat_bubble_2_fill, size: 46, color: Forum.I.open ? kRed : mutedOf(context), tip: 'المنتدى', onTap: () => pushOver(context, const ForumPage())),
+            if (n > 0)
               PositionedDirectional(
-                top: 1,
-                end: 1,
+                top: -4,
+                end: -4,
                 child: Container(
-                  width: 11,
-                  height: 11,
-                  decoration: BoxDecoration(color: kRed, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2)),
+                  constraints: const BoxConstraints(minWidth: 20),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: kRed, borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2)),
+                  child: Text(n > 99 ? '99+' : '$n', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800, height: 1.1)),
                 ),
               ),
           ]);

@@ -8,11 +8,14 @@ import 'data/api.dart';
 import 'services/account.dart';
 import 'services/downloads.dart';
 import 'services/live.dart';
+import 'services/forum.dart';
 import 'services/more.dart';
 import 'services/notice.dart';
 import 'services/push.dart';
 import 'services/store.dart';
 import 'ui/home.dart';
+import 'ui/forum.dart';
+import 'ui/profile.dart';
 import 'ui/kit.dart';
 import 'ui/library_tab.dart';
 import 'ui/live_tab.dart';
@@ -51,6 +54,7 @@ Future<void> main() async {
   Notice.I.start();
   Push.I.start();
   More.I.load();
+  Forum.I.load();
   runApp(const SadaApp());
 }
 
@@ -147,6 +151,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, Widg
                             ? SeriesPage(sh.series.first)
                             : shot == 'reports'
                                 ? const MyRepliesPage()
+                                : shot == 'forum'
+                                    ? const ForumPage()
+                                    : shot == 'fmod'
+                                        ? const ForumModPage()
+                                        : shot == 'me'
+                                            ? const MyPage()
                                 : LiveRoomPage(id: 'abc123');
         Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
       });

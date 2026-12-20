@@ -25,12 +25,26 @@ class Store extends ChangeNotifier {
   /// What he wrote at a minute of a lesson: {id, src, sid, n, m, t, pos, text, at}
   List<Map<String, dynamic>> notes = [];
 
+  /// What he did, kept on his phone for «صفحتي»: seconds listened in all, and day by day.
+  int listenSecs = 0;
+  final Map<String, int> days = {}; // 2026-12-20 → seconds
+  int firstOpen = 0;
+
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
     themeMode = _p.getInt('theme') ?? 0;
     speed = _p.getDouble('speed') ?? 1;
     blocked.addAll(_p.getStringList('blocked') ?? const []);
     forumOk = _p.getBool('forum_ok') ?? false;
+    listenSecs = _p.getInt('listen_secs') ?? 0;
+    firstOpen = _p.getInt('first_open') ?? 0;
+    if (firstOpen == 0) {
+      firstOpen = DateTime.now().millisecondsSinceEpoch;
+      _p.setInt('first_open', firstOpen);
+    }
+    try {
+      days.addAll(Map<String, int>.from(jsonDecode(_p.getString('listen_days') ?? '{}') as Map));
+    } catch (_) {}
     favSeries.addAll((_p.getStringList('fav_series') ?? const []).map(int.parse));
     heard.addAll((_p.getStringList('heard') ?? const []).map(int.parse));
     try {
@@ -179,6 +193,31 @@ class Store extends ChangeNotifier {
     _p.setString('recent', jsonEncode(recent));
     _p.setString('places', jsonEncode(places.map((k, v) => MapEntry('$k', v))));
     if (!silent) notifyListeners();
+  }
+
+  static String dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Seconds that passed while a lesson played.
+  void addListen(int secs) {
+    if (secs <= 0 || secs > 30) return;
+    listenSecs += secs;
+    final k = dayKey(DateTime.now());
+    days[k] = (days[k] ?? 0) + secs;
+    _p.setInt('listen_secs', listenSecs);
+    if (days.length > 400) days.remove((days.keys.toList()..sort()).first);
+    _p.setString('listen_days', jsonEncode(days));
+  }
+
+  /// Days in a row up to today on which he listened at least a minute.
+  int get streak {
+    var n = 0;
+    var d = DateTime.now();
+    if ((days[dayKey(d)] ?? 0) < 60) d = d.subtract(const Duration(days: 1));
+    while ((days[dayKey(d)] ?? 0) >= 60) {
+      n++;
+      d = d.subtract(const Duration(days: 1));
+    }
+    return n;
   }
 
   void markHeard(int src) {

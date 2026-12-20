@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/api.dart';
 import '../services/account.dart';
+import '../services/forum.dart';
 import '../services/store.dart';
 import 'dev_panel.dart';
 import '../services/downloads.dart';
@@ -13,6 +14,8 @@ import '../services/push.dart';
 import 'assistant.dart';
 import 'library_tab.dart';
 import 'messages.dart';
+import 'profile.dart';
+import 'forum.dart';
 import 'kit.dart';
 import 'reports.dart';
 import '../services/more.dart';
@@ -69,7 +72,7 @@ class _MoreTabState extends State<MoreTab> {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     return ListenableBuilder(
-      listenable: Listenable.merge([Account.I, Store.I, Notice.I, Downloads.I, More.I]),
+      listenable: Listenable.merge([Account.I, Store.I, Notice.I, Downloads.I, More.I, Forum.I]),
       builder: (context, _) {
         final a = Account.I;
         return ListView(
@@ -80,10 +83,10 @@ class _MoreTabState extends State<MoreTab> {
             const PageHead(title: 'المزيد'),
             // the account
             Sheet(
-              onTap: a.complete ? null : () => ensureAccount(context),
+              onTap: () => push(context, const MyPage()),
               child: Row(children: [
                 a.complete
-                    ? NameCircle(a.name, size: 56)
+                    ? FAvatar(a.name, ((Forum.I.me['photo'] as num?) ?? 0).toInt(), size: 56)
                     : Container(
                         width: 56,
                         height: 56,
@@ -94,11 +97,11 @@ class _MoreTabState extends State<MoreTab> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(a.complete ? a.name : 'تسجيل الدخول', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.4)),
                     const SizedBox(height: 2),
-                    Text(a.complete ? (a.roleName.isEmpty ? a.email : '${a.roleName} · ${a.email}') : 'بحساب أبل أو جوجل، للرسائل والمنتدى',
+                    Text(a.complete ? 'صفحتي: استماعك وملاحظاتك ومفضلتك' : 'صفحتي، وبالحساب تكتب في المنتدى وتراسل',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: mutedOf(context))),
                   ]),
                 ),
-                if (!a.complete) Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
+                Icon(CupertinoIcons.chevron_left, size: 17, color: mutedOf(context)),
               ]),
             ),
             if (a.complete)
@@ -159,11 +162,11 @@ class _MoreTabState extends State<MoreTab> {
                   if (context.mounted) pushOver(context, ChatPage(uid: Account.I.uid, title: 'مراسلة الإدارة', asStaff: false));
                 },
               ),
-              if (Notice.I.forumOpen || a.isStaff)
+              if (!Forum.I.hidden || a.isStaff)
                 GroupTile(
                   icon: CupertinoIcons.chat_bubble_2_fill,
                   title: 'المنتدى',
-                  subtitle: Notice.I.forumOpen ? 'مجلس المتابعين: فوائد وأسئلة ونقاش بأدب' : 'مغلق الآن للمتابعين',
+                  subtitle: Forum.I.unread > 0 ? '${fig(Forum.I.unread)} رسالة جديدة' : (Forum.I.open ? 'مجلس المتابعين: فوائد وأسئلة ونقاش بأدب' : 'مغلق الآن للكتابة، ومفتوح للقراءة'),
                   onTap: () => pushOver(context, const ForumPage()),
                 ),
               GroupTile(icon: CupertinoIcons.lightbulb_fill, title: 'اسأل المساعد', subtitle: 'يدلّك على الدرس بكلامك', onTap: () => pushOver(context, const AssistantPage())),

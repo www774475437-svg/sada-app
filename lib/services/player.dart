@@ -53,6 +53,7 @@ class Player extends ChangeNotifier {
       position = d;
       final c = current, s = series;
       if (c != null && s != null && (d.inSeconds - _kept).abs() >= 5) {
+        if (playing && d.inSeconds > _kept) Store.I.addListen(((d.inSeconds - _kept) / (_p.speed <= 0 ? 1 : _p.speed)).round());
         _kept = d.inSeconds;
         Store.I.keepPlace(s.sid, c.src, d.inSeconds);
       }

@@ -7,6 +7,7 @@ import '../data/api.dart';
 import '../services/account.dart';
 import '../services/notice.dart';
 import '../services/live.dart';
+import 'forum.dart';
 import 'kit.dart';
 import 'live_studio.dart';
 import 'reports.dart';
@@ -187,27 +188,10 @@ class _DevPanelState extends State<DevPanel> {
             GroupTile(icon: CupertinoIcons.mic_circle_fill, color: kRed, title: 'أضف شيخًا', subtitle: 'تختار اسمه، فيُصنع له رابط خاص: يضغطه فينزّل التطبيق وتصير له صفحته ودروسه والبث', onTap: () => makeInvite(context, kind0: 'sheikh')),
             GroupTile(icon: CupertinoIcons.number, title: 'رموز الإشراف', subtitle: 'رمز الطلب ورمز المشرف العام', onTap: _codes),
             GroupTile(icon: CupertinoIcons.tray_full_fill, title: 'رسائل المتابعين', onTap: () => push(context, const InboxPage())),
-            GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى', onTap: () => push(context, const ReportsPage())),
+            GroupTile(icon: CupertinoIcons.flag_fill, title: 'بلاغات المنتدى القديم', onTap: () => push(context, const ReportsPage())),
             GroupTile(icon: CupertinoIcons.bell_fill, title: 'إعلان للجميع', subtitle: 'يظهر أعلى الصفحة الأولى', onTap: () => editNotice(context)),
             GroupTile(icon: CupertinoIcons.bell_circle_fill, title: 'إشعار يصل إلى الجوالات', subtitle: 'يصل ولو كان التطبيق مغلقًا', onTap: () => sendPush(context)),
-            ListenableBuilder(
-              listenable: Notice.I,
-              builder: (context, _) => GroupTile(
-                icon: CupertinoIcons.chat_bubble_2_fill,
-                title: 'المنتدى مفتوح للمتابعين',
-                trailing: Switch(
-                  value: Notice.I.forumOpen,
-                  onChanged: (v) async {
-                    try {
-                      await Account.I.db.collection('meta').doc('notice').set({'forum': v}, SetOptions(merge: true));
-                      staffLog('المنتدى', v ? 'فُتح' : 'أُغلق');
-                    } catch (_) {
-                      if (context.mounted) toast(context, 'تعذّر الحفظ.', bad: true);
-                    }
-                  },
-                ),
-              ),
-            ),
+            GroupTile(icon: CupertinoIcons.chat_bubble_2_fill, title: 'إشراف المنتدى', subtitle: 'من يكتب، والحدّ اليومي، والمراجعة والحظر', onTap: () => push(context, const ForumModPage())),
           ]),
           ListenableBuilder(
             listenable: Notice.I,
