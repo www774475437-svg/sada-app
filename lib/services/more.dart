@@ -86,6 +86,9 @@ class More extends ChangeNotifier {
   void changed() => notifyListeners();
 
   /// One light request when the app opens, so the person knows a reply came.
+  /// Sheikhs who let this account read their questions: {host, who, n}.
+  List<Map> qaFor = const [];
+
   Future<void> checkInbox() async {
     if (!Account.I.signedIn) return;
     final j = await call('inbox');
@@ -94,6 +97,7 @@ class More extends ChangeNotifier {
     answers = (j['answers'] as num?)?.toInt() ?? 0;
     asks = (j['asks'] as num?)?.toInt() ?? 0;
     open = (j['open'] as num?)?.toInt() ?? 0;
+    qaFor = [for (final m in (j['qafor'] as List? ?? const [])) m as Map];
     notifyListeners();
   }
 }

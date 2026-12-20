@@ -175,6 +175,15 @@ class _MoreTabState extends State<MoreTab> {
                   trailing: More.I.replies + More.I.answers > 0 ? const Icon(CupertinoIcons.circle_fill, color: kRed, size: 10) : null,
                   onTap: () => push(context, const MyRepliesPage()),
                 ),
+              // a sheikh let this account read and answer his questions
+              for (final q in More.I.qaFor)
+                GroupTile(
+                  icon: CupertinoIcons.question_circle_fill,
+                  color: kGreen,
+                  title: 'أسئلة ${q['who']}',
+                  subtitle: (q['n'] as num? ?? 0) > 0 ? '${fig((q['n'] as num).toInt())} سؤالًا ينتظر الجواب' : 'أذن لك الشيخ أن تقرأ أسئلة الناس إليه وتجيب',
+                  onTap: () => push(context, SheikhQuestionsPage(host: '${q['host']}', who: '${q['who']}')),
+                ),
             ]),
 
             GroupCard(title: 'الاستماع', children: [

@@ -300,6 +300,19 @@ class _LessonReportsPageState extends State<LessonReportsPage> {
             child: Text('الرد (${r['rby']}): ${r['reply']}', style: const TextStyle(fontSize: 13.5, height: 1.6)),
           ),
         ],
+        // a sheikh's request to take down one of his published recordings
+        if ('${r['note']}'.startsWith('live:') && r['done'] != 1 && Account.I.isGeneral) ...[
+          const SizedBox(height: 10),
+          SoftButton(
+            label: '${r['kind']}'.contains('حذف') ? 'وافق واحذف التسجيل' : 'وافق وأخفِ التسجيل',
+            icon: CupertinoIcons.checkmark_seal_fill,
+            color: kRed,
+            height: 42,
+            onTap: () async {
+              if (await confirm(context, 'تنفيذ طلب الشيخ', '${r['kind']}: «${r['title']}».', yes: 'نفّذ', danger: true)) _set(r, {'apply': true});
+            },
+          ),
+        ],
         const SizedBox(height: 10),
         Row(children: [
           if (src > 0)
@@ -367,8 +380,8 @@ class _MyRepliesPageState extends State<MyRepliesPage> {
     for (final m in (b['list'] as List? ?? const [])) {
       final x = Map.of(m as Map);
       if (x['enc'] == 1) {
-        x['text'] = await Vault.I.open('${x['tme']}') ?? '(سؤال مشفّر لجهاز آخر)';
-        x['reply'] = '${x['reply']}'.isEmpty ? '' : (await Vault.I.open('${x['reply']}') ?? '(جواب مشفّر لجهاز آخر)');
+        x['text'] = await _old('${x['tme']}');
+        if ('${x['reply']}'.startsWith('e1:')) x['reply'] = await _old('${x['reply']}');
       }
       opened.add(x);
     }
@@ -432,25 +445,30 @@ class _MyRepliesPageState extends State<MyRepliesPage> {
   }
 }
 
-/// A listener writes a question to a sheikh who joined the app. It reaches the sheikh and those he set over his comments.
+/// Words written before questions became plain: opened only if this phone still holds the old key.
+Future<String> _old(String ct) async {
+  if (await Vault.I.quiet()) {
+    final t = await Vault.I.open(ct);
+    if (t != null) return t;
+  }
+  return '(رسالة قديمة محفوظة على جوال آخر)';
+}
+
+/// A listener writes a question to a sheikh who joined the app. Only the sheikh reads it,
+/// and those the sheikh himself allows; not the developer, not the supervisors.
 Future<void> askSheikh(BuildContext c, String who, {String key = ''}) async {
   if (!await ensureAccount(c, why: 'سجّل الدخول ليصلك الجواب.') || !c.mounted) return;
-  if (key.isEmpty) key = '${(await More.I.sheikh(who))['key'] ?? ''}';
-  if (!c.mounted) return;
-  if (key.isEmpty) return toast(c, 'لم يفتح الشيخ رسائله الخاصة في التطبيق بعد.', bad: true);
-  if (!await vaultReady(c) || !c.mounted) return;
-  final t = await askText(c, 'سؤالك إلى $who', hint: 'مشفّر: لا يقرؤه إلا الشيخ وأنت', lines: 5);
+  final t = await askText(c, 'سؤالك إلى $who', hint: 'لا يقرؤه إلا الشيخ ومن أذن له', lines: 5);
   if (t == null || t.trim().length < 5 || !c.mounted) return;
-  // locked twice: once for the sheikh, once for the asker himself; the server keeps only the locked words
-  final j = await More.I.call('qa/ask', {'who': who, 'text': await Vault.seal(t.trim(), key), 'tme': await Vault.seal(t.trim(), Vault.I.pub)});
+  final j = await More.I.call('qa/ask', {'who': who, 'text': t.trim()});
   if (!c.mounted) return;
   toast(c, j['error'] != null ? '${j['error']}' : 'وصل سؤالك. يصلك الجواب في «بلاغاتي وأسئلتي».', bad: j['error'] != null);
 }
 
 /// The sheikh's questions from the people: answer, or put aside.
 class SheikhQuestionsPage extends StatefulWidget {
-  final String? host;
-  const SheikhQuestionsPage({super.key, this.host});
+  final String? host, who;
+  const SheikhQuestionsPage({super.key, this.host, this.who});
   @override
   State<SheikhQuestionsPage> createState() => _SheikhQuestionsPageState();
 }
@@ -465,10 +483,6 @@ class _SheikhQuestionsPageState extends State<SheikhQuestionsPage> {
   }
 
   Future<void> _load() async {
-    if (!await vaultReady(context)) {
-      if (mounted) setState(() => failed = 'افتح رسائلك أولًا');
-      return;
-    }
     final j = await More.I.call('qa/list', {if (widget.host != null) 'host': widget.host});
     if (j['error'] != null) {
       if (mounted) setState(() => failed = '${j['error']}');
@@ -478,8 +492,8 @@ class _SheikhQuestionsPageState extends State<SheikhQuestionsPage> {
     for (final m in j['list'] as List) {
       final x = Map.of(m as Map);
       if (x['enc'] == 1) {
-        x['text'] = await Vault.I.open('${x['text']}') ?? '(مشفّر لجهازك القديم)';
-        x['reply'] = '${x['rme']}'.isEmpty ? '' : (await Vault.I.open('${x['rme']}') ?? '(مشفّر لجهازك القديم)');
+        x['text'] = await _old('${x['text']}');
+        if ('${x['rme']}'.startsWith('e1:')) x['reply'] = await _old('${x['rme']}');
       }
       out.add(x);
     }
@@ -488,9 +502,7 @@ class _SheikhQuestionsPageState extends State<SheikhQuestionsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('أسئلة الناس'), actions: [
-          IconButton(tooltip: 'حماية الرسائل', icon: const Icon(CupertinoIcons.lock_shield), onPressed: () => vaultSheet(context)),
-        ]),
+        appBar: AppBar(title: Text(widget.who == null ? 'أسئلة الناس' : 'أسئلة ${widget.who}')),
         body: list == null
             ? Waiting(failed: failed != null, onRetry: _load)
             : list!.isEmpty
@@ -529,12 +541,7 @@ class _SheikhQuestionsPageState extends State<SheikhQuestionsPage> {
                                   onTap: () async {
                                     final t = await askText(context, 'الجواب', initial: '${r['reply'] ?? ''}', lines: 6);
                                     if (t == null || t.trim().isEmpty) return;
-                                    final theirs = await Vault.pubOf('${r['uid']}');
-                                    if (theirs.isEmpty) {
-                                      if (context.mounted) toast(context, 'تعذّر الوصول إلى مفتاح السائل.', bad: true);
-                                      return;
-                                    }
-                                    final j = await More.I.call('qa/reply', {'id': r['id'], 'reply': await Vault.seal(t.trim(), theirs), 'rme': await Vault.seal(t.trim(), Vault.I.pub)});
+                                    final j = await More.I.call('qa/reply', {'id': r['id'], 'reply': t.trim(), if (widget.host != null) 'host': widget.host});
                                     if (context.mounted && j['error'] != null) toast(context, '${j['error']}', bad: true);
                                     _load();
                                   },
@@ -625,78 +632,17 @@ class _VerifyLogPageState extends State<VerifyLogPage> {
 }
 
 
-// ═══════════ the lock of private messages ═══════════
+// ═══════════ private words ═══════════
 
-/// Makes sure this phone can read and write private words. On a new phone with a key kept by a word,
-/// it asks for that word once.
-Future<bool> vaultReady(BuildContext c) async {
-  final st = await Vault.I.ready();
-  if (st == 'ready') return true;
-  if (st == 'none' || !c.mounted) return false;
-  final w = await askText(c, 'افتح رسائلك على هذا الجوال', hint: 'الكلمة التي حفظت بها رسائلك');
-  if (w == null || !c.mounted) return false;
-  final why = await Vault.I.restore(w);
-  if (!c.mounted) return false;
-  if (why != null) {
-    toast(c, why, bad: true);
-    return false;
-  }
-  toast(c, 'فُتحت رسائلك على هذا الجوال.');
-  return true;
-}
-
-/// What the lock is, and the word that keeps it for a new phone.
-Future<void> vaultSheet(BuildContext c) async {
-  await Vault.I.ready();
-  if (!c.mounted) return;
-  await showModalBottomSheet(
-    context: c,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => SafeArea(
-      top: false,
-      child: Sheet(
-        margin: const EdgeInsets.all(12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            IconSquare(CupertinoIcons.lock_shield_fill, size: 36, color: kGreen),
-            const SizedBox(width: 10),
-            const Expanded(child: Text('الرسائل الخاصة مشفّرة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          ]),
-          const SizedBox(height: 10),
-          Text('أسئلة الناس إليك وأجوبتك تُقفل على جوالك بمفتاح لا يخرج منه. فلا يقرؤها أحد غيرك وغير صاحب السؤال: لا المشرفون، ولا المطوّر، ولا الخادم.',
-              style: TextStyle(color: mutedOf(ctx), fontSize: 13.5, height: 1.8)),
-          const SizedBox(height: 10),
-          Text(Vault.I.backedUp ? 'مفتاحك محفوظ بكلمتك: إن غيّرت جوالك فتحت رسائلك بها.' : 'احفظ مفتاحك بكلمة تختارها، وإلا ضاعت رسائلك القديمة إن غيّرت جوالك أو حذفت التطبيق.',
-              style: TextStyle(fontSize: 13.5, height: 1.8, fontWeight: FontWeight.w700, color: Vault.I.backedUp ? kGreen : kRed)),
-          const SizedBox(height: 14),
-          SoftButton(
-            label: Vault.I.backedUp ? 'غيّر كلمة الحفظ' : 'احفظ مفتاحي بكلمة',
-            icon: CupertinoIcons.lock_fill,
-            onTap: () async {
-              final w = await askText(ctx, 'كلمة حفظ الرسائل', hint: 'ست خانات أو أكثر، لا تنسها: لا نستطيع استرجاعها');
-              if (w == null || !ctx.mounted) return;
-              final why = await Vault.I.backup(w);
-              if (!ctx.mounted) return;
-              Navigator.of(ctx).pop();
-              toast(c, why ?? 'حُفظ مفتاحك. احفظ الكلمة عندك في مكان آمن.', bad: why != null);
-            },
-          ),
-        ]),
-      ),
-    ),
-  );
-}
-
-/// A supervisor's own note about a sheikh: locked for him alone.
+/// A supervisor's own note about a sheikh: served to him alone.
 Future<void> privateNote(BuildContext c, String who) async {
   if (!await ensureAccount(c) || !c.mounted) return;
-  if (!await vaultReady(c) || !c.mounted) return;
   final j = await More.I.call('pnote/get', {'who': who});
-  final old = '${j['ct'] ?? ''}'.isEmpty ? '' : (await Vault.I.open('${j['ct']}') ?? '');
+  final ct = '${j['ct'] ?? ''}';
+  final old = ct.isEmpty ? '' : (ct.startsWith('e1:') ? await _old(ct) : ct);
   if (!c.mounted) return;
   final t = await askText(c, 'ملاحظتي الخاصة عن $who', initial: old, hint: 'لا يراها أحد غيرك', lines: 6);
   if (t == null || !c.mounted) return;
-  final r = await More.I.call('pnote/set', {'who': who, 'ct': t.trim().isEmpty ? '' : await Vault.seal(t.trim(), Vault.I.pub)});
-  if (c.mounted) toast(c, r['error'] != null ? '${r['error']}' : (t.trim().isEmpty ? 'حُذفت الملاحظة' : 'حُفظت مشفّرة، لا يراها غيرك'), bad: r['error'] != null);
+  final r = await More.I.call('pnote/set', {'who': who, 'ct': t.trim()});
+  if (c.mounted) toast(c, r['error'] != null ? '${r['error']}' : (t.trim().isEmpty ? 'حُذفت الملاحظة' : 'حُفظت، لا يراها غيرك'), bad: r['error'] != null);
 }

@@ -118,6 +118,32 @@ class _LiveStudioPageState extends State<LiveStudioPage> {
         (fig((st['best'] as num?)?.toInt() ?? 0), 'أعلى حضور'),
         ('$share%', 'من كل البث'),
       ]),
+      // what the sheikh may do with his published recordings
+      if (other && Account.I.isGeneral && widget.uid != null)
+        GroupCard(title: 'صلاحياته', children: [
+          GroupTile(
+            icon: CupertinoIcons.shield_lefthalf_fill,
+            color: data?['full'] == true ? kGreen : null,
+            title: 'التحكم الكامل',
+            subtitle: data?['full'] == true ? 'يحذف تسجيلاته المنشورة ويخفيها بنفسه' : 'حذفه وإخفاؤه للمنشور يصلانك طلبًا في «بلاغات الدروس»',
+            trailing: CupertinoSwitch(
+              value: data?['full'] == true,
+              activeTrackColor: kGreen,
+              onChanged: (v) async {
+                final j = await Lives.call('full', {'uid': widget.uid, 'on': v});
+                if (!mounted) return;
+                if (j['error'] != null) return toast(context, '${j['error']}', bad: true);
+                _load();
+              },
+            ),
+          ),
+        ]),
+      if (!other && data?['full'] != true)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
+          child: Text('حذف ما نشرته أو إخفاؤه يُرسَل طلبًا إلى المشرف العام، وما لم تنشره بعد تحذفه بنفسك.',
+              textAlign: TextAlign.center, style: TextStyle(color: mutedOf(context), fontSize: 12.5, height: 1.7)),
+        ),
       if (!other || Account.I.isGeneral)
         GroupCard(title: 'ابدأ', children: [
           GroupTile(
@@ -145,21 +171,13 @@ class _LiveStudioPageState extends State<LiveStudioPage> {
         GroupTile(
           icon: CupertinoIcons.question_circle_fill,
           title: 'أسئلة الناس',
-          subtitle: !other && More.I.asks > 0 ? '${fig(More.I.asks)} سؤالًا ينتظر جوابك' : 'ما كتبه الناس إليك من «اسأل الشيخ»',
+          subtitle: !other && More.I.asks > 0 ? '${fig(More.I.asks)} سؤالًا ينتظر جوابك' : 'لا يراها إلا أنت ومن أذنت له، لا المطوّر ولا المشرفون',
           onTap: () => push(context, SheikhQuestionsPage(host: other ? widget.uid : null)),
         ),
-        if (!other)
-          GroupTile(
-            icon: CupertinoIcons.lock_shield_fill,
-            color: kGreen,
-            title: 'حماية الرسائل',
-            subtitle: 'أسئلة الناس إليك مشفّرة لا يقرؤها غيرك. احفظ مفتاحك بكلمة',
-            onTap: () => vaultSheet(context),
-          ),
         GroupTile(
           icon: CupertinoIcons.person_2_fill,
-          title: 'مشرفو التعليقات',
-          subtitle: 'يحذفون التعليقات، ويفتحونها ويغلقونها. تضيفهم بضغطة مطوّلة على تعليق أحدهم في البث',
+          title: 'مشرفوك',
+          subtitle: 'يديرون تعليقات البث، ومن أذنت له منهم يقرأ أسئلة الناس ويجيب عنها',
           onTap: () => push(context, _ModsPage(host: other ? widget.uid : null)),
         ),
       ]),
@@ -689,6 +707,7 @@ class _LiveEditorPageState extends State<LiveEditorPage> {
     if (v == 'hide') {
       final j = await Lives.call('unrelease', {'id': x.id});
       if (mounted && j['error'] != null) return toast(context, '${j['error']}', bad: true);
+      if (mounted && j['asked'] == true) return toast(context, '${j['msg']}');
       Lives.I.load(force: true);
       _load();
     }
@@ -698,6 +717,7 @@ class _LiveEditorPageState extends State<LiveEditorPage> {
       final j = await Lives.call('delete', {'id': x.id});
       if (!mounted) return;
       if (j['error'] != null) return toast(context, '${j['error']}', bad: true);
+      if (j['asked'] == true) return toast(context, '${j['msg']}');
       Lives.I.load(force: true);
       Navigator.of(context).pop();
     }
@@ -1261,13 +1281,13 @@ class _ModsPageState extends State<_ModsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('مشرفو التعليقات')),
+        appBar: AppBar(title: const Text('مشرفوك')),
         body: list == null
             ? const Waiting()
             : ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-                  child: Text('في البث: اضغط مطوّلًا على تعليق من تريده، ثم «اجعله مشرفًا على التعليقات». فيحذف التعليقات المخالفة، ويفتحها ويغلقها. أما أسئلة الناس إليك فمشفّرة لك وحدك.',
+                  child: Text('في البث: اضغط مطوّلًا على تعليق من تريده، ثم «اجعله مشرفًا على التعليقات». فيحذف التعليقات المخالفة، ويفتحها ويغلقها. وأسئلة الناس إليك لا يراها أحد غيرك، إلا من فتحت له «يقرأ الأسئلة» هنا.',
                       style: TextStyle(color: mutedOf(context), fontSize: 13, height: 1.7)),
                 ),
                 if (list!.isEmpty)
@@ -1278,12 +1298,27 @@ class _ModsPageState extends State<_ModsPage> {
                       GroupTile(
                         icon: CupertinoIcons.person_fill,
                         title: '${m['name']}',
-                        trailing: IconButton(
-                          icon: const Icon(CupertinoIcons.xmark_circle_fill, color: kRed),
-                          onPressed: () async {
-                            if (await confirm(context, 'إزالة المشرف', 'لا يبقى «${m['name']}» مشرفًا على تعليقاتك.', yes: 'أزله', danger: true)) _load({'uid': m['uid'], 'on': false});
-                          },
-                        ),
+                        subtitle: m['qa'] == 1 ? 'يدير التعليقات، ويقرأ أسئلة الناس ويجيب' : 'يدير التعليقات فقط',
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (widget.host == null)
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                              CupertinoSwitch(
+                                value: m['qa'] == 1,
+                                activeTrackColor: kGreen,
+                                onChanged: (v) async {
+                                  if (v && !await confirm(context, 'يقرأ أسئلة الناس؟', 'يرى «${m['name']}» ما كتبه الناس إليك من أسئلة، ويجيب عنها باسمه. وتستطيع إيقافه متى شئت.', yes: 'أذن له')) return;
+                                  _load({'uid': m['uid'], 'qa': v});
+                                },
+                              ),
+                              Text('يقرأ الأسئلة', style: TextStyle(fontSize: 10.5, color: mutedOf(context))),
+                            ]),
+                          IconButton(
+                            icon: const Icon(CupertinoIcons.xmark_circle_fill, color: kRed),
+                            onPressed: () async {
+                              if (await confirm(context, 'إزالة المشرف', 'لا يبقى «${m['name']}» مشرفًا عندك.', yes: 'أزله', danger: true)) _load({'uid': m['uid'], 'on': false});
+                            },
+                          ),
+                        ]),
                       ),
                   ]),
               ]),

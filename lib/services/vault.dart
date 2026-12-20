@@ -37,6 +37,20 @@ class Vault {
   static Uint8List _u(String s) => Uint8List.fromList(base64Url.decode(base64Url.normalize(s)));
 
   /// Makes sure this phone has the key, makes one the first time, and tells the server its open half.
+  /// True only when this phone already holds a key; never makes one, never asks.
+  Future<bool> quiet() async {
+    if (!Account.I.signedIn) return false;
+    if (_kp != null && _uid == Account.I.uid) return true;
+    final p = await SharedPreferences.getInstance();
+    final seed = p.getString(_slot);
+    if (seed == null) return false;
+    _uid = Account.I.uid;
+    _kp = await _x.newKeyPairFromSeed(_u(seed));
+    pub = _b((await _kp!.extractPublicKey()).bytes);
+    state = 'ready';
+    return true;
+  }
+
   Future<String> ready() async {
     if (!Account.I.signedIn) return state = 'none';
     if (_uid != Account.I.uid) forget();

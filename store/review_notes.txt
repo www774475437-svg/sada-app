@@ -14,7 +14,7 @@ Account deletion: «المزيد» (last tab) → «حذف الحساب» at the
 
 Live lessons (the «البث» tab): only sheikhs invited by the foundation can broadcast; listeners just listen. The microphone is used only by a broadcasting sheikh, or by a listener the sheikh explicitly lets speak (after the user taps «تكلّم الآن»). The live chat is moderated: long-press any comment to report it («إبلاغ عن التعليق») or to block its writer («حجب كاتبه عني»); the sheikh and his moderators delete comments and can close the chat at any time.
 
-Questions to a sheikh («اسأل الشيخ») are end-to-end encrypted on the device; only the sheikh and the asker can read them.
+Questions to a sheikh («اسأل الشيخ») are private: only the asker, the sheikh, and helpers the sheikh himself allows can read them.
 
 The assistant («اسأل المساعد») only points the user to lessons in the archive; it does not give religious rulings.
 

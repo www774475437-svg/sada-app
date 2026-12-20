@@ -65,7 +65,7 @@ class _SheikhPageState extends State<SheikhPage> {
               ),
               if (canAsk) ...[
                 const SizedBox(width: 10),
-                Expanded(child: SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.lock_fill, soft: true, height: 46, onTap: () => askSheikh(context, s.name, key: '${_info['key'] ?? ''}'))),
+                Expanded(child: SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.question_circle_fill, soft: true, height: 46, onTap: () => askSheikh(context, s.name, key: '${_info['key'] ?? ''}'))),
               ],
             ]),
           ),

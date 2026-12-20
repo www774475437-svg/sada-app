@@ -373,6 +373,7 @@ class LivePastTile extends StatelessWidget {
         if (!await confirm(c, 'حذف التسجيل', 'يُحذف «${l.title}» وتسجيله للأبد.', yes: 'احذف', danger: true)) return;
         final j = await Lives.call('delete', {'id': l.id});
         if (c.mounted && j['error'] != null) toast(c, '${j['error']}', bad: true);
+        if (c.mounted && j['asked'] == true) toast(c, '${j['msg']}');
         Lives.I.load(force: true);
     }
   }
