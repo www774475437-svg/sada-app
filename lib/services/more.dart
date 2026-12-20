@@ -71,7 +71,7 @@ class More extends ChangeNotifier {
     notifyListeners();
     final p = await SharedPreferences.getInstance();
     await p.setStringList('follows', follows.toList());
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
       try {
         on ? await FirebaseMessaging.instance.subscribeToTopic(topicOf(k)) : await FirebaseMessaging.instance.unsubscribeFromTopic(topicOf(k));
       } catch (_) {}

@@ -13,7 +13,7 @@ d['CFBundleDevelopmentRegion'] = 'ar'
 d['CFBundleLocalizations'] = ['ar']
 d['ITSAppUsesNonExemptEncryption'] = False
 # the lessons go on with the screen off and show on the lock screen
-d['UIBackgroundModes'] = sorted(set(d.get('UIBackgroundModes', []) + ['audio']))
+d['UIBackgroundModes'] = sorted(set(d.get('UIBackgroundModes', []) + ['audio'] + (['remote-notification'] if os.environ.get('PUSH') == '1' else [])))
 d['LSApplicationQueriesSchemes'] = ['tg', 'https']
 # the file chooser (a supervisor picks a recording) mentions these; Apple asks for a sentence for each
 d['NSPhotoLibraryUsageDescription'] = 'يُستخدم حين يختار المشرف تسجيلًا من ملفاته ليرفعه.'
@@ -32,7 +32,7 @@ p.write_bytes(plistlib.dumps(d))
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
-</dict></plist>
+''' + ('<key>aps-environment</key><string>production</string>\n' if os.environ.get('PUSH') == '1' else '') + '''</dict></plist>
 ''')
 
 pod = ios / 'Podfile'

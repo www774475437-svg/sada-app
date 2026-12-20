@@ -123,6 +123,34 @@ class _StatsPageState extends State<StatsPage> {
                   ('فتح التطبيق', '${m['opens'] ?? 0}', CupertinoIcons.device_phone_portrait),
                   ('تشغيل الدروس', '${m['plays'] ?? 0}', CupertinoIcons.play_fill),
                 ]),
+                if (m['week'] is List) _Week(m['week'] as List),
+                StatGrid(title: 'البث المباشر', items: [
+                  ('بثًّا مسجّلًا', fig((m['lives'] as num?)?.toInt() ?? 0), CupertinoIcons.dot_radiowaves_left_right),
+                  ('ساعات البث', '${(((m['liveSecs'] as num?) ?? 0) / 3600).toStringAsFixed(1)}', CupertinoIcons.time),
+                  ('حضورًا', fig((m['liveSeen'] as num?)?.toInt() ?? 0), CupertinoIcons.person_3_fill),
+                  ('مشايخ البث', fig((m['hosts'] as num?)?.toInt() ?? 0), CupertinoIcons.mic_fill),
+                ]),
+                StatGrid(title: 'التفاعل', items: [
+                  ('متابعات المشايخ', fig((m['follows'] as num?)?.toInt() ?? 0), CupertinoIcons.bell_fill),
+                  ('أسئلة للمشايخ', '${fig((m['answered'] as num?)?.toInt() ?? 0)} / ${fig((m['questions'] as num?)?.toInt() ?? 0)}', CupertinoIcons.lock_fill),
+                  ('بلاغات تنتظر', fig((m['reportsOpen'] as num?)?.toInt() ?? 0), CupertinoIcons.flag_fill),
+                  ('دروس موثّقة', fig((m['verified'] as num?)?.toInt() ?? 0), CupertinoIcons.checkmark_seal_fill),
+                ]),
+                if ((m['topFollowed'] as List?)?.isNotEmpty ?? false) ...[
+                  const SectionHead('الأكثر متابعة'),
+                  RowsCard(children: [
+                    for (final t in (m['topFollowed'] as List))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(children: [
+                          NameCircle('${t[0]}', size: 32),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text('${t[0]}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                          Text('${fig((t[1] as num).toInt())} متابعًا', style: TextStyle(color: toneOf(context), fontWeight: FontWeight.w700, fontSize: 13)),
+                        ]),
+                      ),
+                  ]),
+                ],
                 StatGrid(title: 'المكتبة', items: [
                   ('الدروس', '${m['lessons'] ?? 0}', CupertinoIcons.waveform),
                   ('المرتّب منها', '${m['pub'] ?? 0}', CupertinoIcons.checkmark_alt),
@@ -191,4 +219,64 @@ class StatGrid extends StatelessWidget {
           }),
         ),
       ]);
+}
+
+
+/// The last seven days: lessons played and the app opened, in bars.
+class _Week extends StatelessWidget {
+  final List week;
+  const _Week(this.week);
+  @override
+  Widget build(BuildContext context) {
+    var top = 1;
+    for (final d in week) {
+      top = [top, (d[1] as num).toInt(), (d[2] as num).toInt()].reduce((a, b) => a > b ? a : b);
+    }
+    const days = ['إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت', 'أحد'];
+    final tone = toneOf(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionHead('الأيام السبعة'),
+      Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+        decoration: BoxDecoration(color: isDark(context) ? const Color(0xFF1C1C1E) : Colors.white, borderRadius: BorderRadius.circular(22)),
+        child: Column(children: [
+          SizedBox(
+            height: 130,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final d in week)
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Text(fig((d[1] as num).toInt()), style: TextStyle(fontSize: 10.5, color: mutedOf(context), fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Container(width: 9, height: 4 + 96 * (d[1] as num) / top, decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(4))),
+                      const SizedBox(width: 3),
+                      Container(width: 9, height: 4 + 96 * (d[2] as num) / top, decoration: BoxDecoration(color: tone.withValues(alpha: .3), borderRadius: BorderRadius.circular(4))),
+                    ]),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            for (final d in week)
+              Expanded(
+                child: Text(days[DateTime.parse('${d[0]}').weekday - 1], textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: mutedOf(context))),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 5),
+            Text('تشغيل الدروس', style: TextStyle(fontSize: 12, color: mutedOf(context))),
+            const SizedBox(width: 16),
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: tone.withValues(alpha: .3), borderRadius: BorderRadius.circular(3))),
+            const SizedBox(width: 5),
+            Text('فتح التطبيق', style: TextStyle(fontSize: 12, color: mutedOf(context))),
+          ]),
+        ]),
+      ),
+    ]);
+  }
 }

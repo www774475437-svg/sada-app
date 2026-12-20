@@ -5,6 +5,7 @@ import '../data/api.dart';
 import '../services/live.dart';
 import 'live_studio.dart';
 import '../services/more.dart';
+import '../services/account.dart';
 import 'live_room.dart';
 import 'reports.dart';
 import 'kit.dart';
@@ -64,10 +65,39 @@ class _SheikhPageState extends State<SheikhPage> {
               ),
               if (canAsk) ...[
                 const SizedBox(width: 10),
-                Expanded(child: SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.question_circle, soft: true, height: 46, onTap: () => askSheikh(context, s.name))),
+                Expanded(child: SoftButton(label: 'اسأل الشيخ', icon: CupertinoIcons.lock_fill, soft: true, height: 46, onTap: () => askSheikh(context, s.name, key: '${_info['key'] ?? ''}'))),
               ],
             ]),
           ),
+          if ('${_info['bio'] ?? ''}'.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+              child: Text('${_info['bio']}', textAlign: TextAlign.center, style: TextStyle(color: mutedOf(context), fontSize: 14, height: 1.8)),
+            ),
+          if (Account.I.isStaff)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Row(children: [
+                Expanded(
+                  child: SoftButton(
+                    label: 'معلومات الشيخ',
+                    icon: CupertinoIcons.pencil,
+                    soft: true,
+                    height: 42,
+                    onTap: () async {
+                      final t = await askText(context, 'معلومات عن ${s.name}', initial: '${_info['bio'] ?? ''}', hint: 'نبذة يراها الناس في صفحته', lines: 6);
+                      if (t == null || !mounted) return;
+                      final j = await More.I.call('sheikh/set', {'name': s.name, 'bio': t.trim()});
+                      if (!mounted) return;
+                      if (j['error'] != null) return toast(context, '${j['error']}', bad: true);
+                      setState(() => _info = {..._info, 'bio': t.trim()});
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: SoftButton(label: 'ملاحظتي الخاصة', icon: CupertinoIcons.lock_fill, soft: true, height: 42, onTap: () => privateNote(context, s.name))),
+              ]),
+            ),
           if (live != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

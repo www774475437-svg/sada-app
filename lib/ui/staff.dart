@@ -15,6 +15,7 @@ import '../data/api.dart';
 import '../services/account.dart';
 import '../services/notice.dart';
 import 'kit.dart';
+import '../services/more.dart';
 import 'parts.dart';
 import 'sign_in.dart';
 
@@ -134,6 +135,14 @@ Future<void> makeInvite(BuildContext context, {String? kind0}) async {
     final s = await pickSheikhName(context, optional: kind == 'all');
     if (s == null || !context.mounted) return;
     liveAs = s.trim();
+    // a sheikh not yet among «صدى»'s: his page is made now, with what the supervisor writes about him
+    if (liveAs.length > 2 && Library.I.byName[liveAs] == null && !Library.I.sheikhs.any((x) => plain(x.name) == plain(liveAs))) {
+      final bio = await askText(context, 'معلومات عن $liveAs', hint: 'نبذة تظهر في صفحته (يمكن تركها الآن)', lines: 5);
+      if (!context.mounted) return;
+      final j = await More.I.call('sheikh/set', {'name': liveAs, 'bio': bio?.trim() ?? ''});
+      if (!context.mounted) return;
+      if (j['error'] != null) return toast(context, '${j['error']}', bad: true);
+    }
   }
   final rnd = Random.secure();
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';

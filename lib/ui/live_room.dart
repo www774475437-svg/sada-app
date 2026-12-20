@@ -589,7 +589,7 @@ class _LiveRoomPageState extends State<LiveRoomPage> with TickerProviderStateMix
     if (v == 'copy') Clipboard.setData(ClipboardData(text: m.text));
     if (v == 'del') r.deleteMsg(m.id);
     if (v == 'mod' && mounted) {
-      if (!await confirm(context, 'مشرف التعليقات', '«${m.name}» يحذف التعليقات، ويفتحها ويغلقها في بثوثك، ويجيب أسئلة الناس معك. وتزيله من صفحتك متى شئت.', yes: 'اجعله مشرفًا')) return;
+      if (!await confirm(context, 'مشرف التعليقات', '«${m.name}» يحذف التعليقات، ويفتحها ويغلقها في بثوثك. وتزيله من صفحتك متى شئت.', yes: 'اجعله مشرفًا')) return;
       final j = await Lives.call('mods', {'uid': m.uid, 'name': m.name, 'on': true});
       if (mounted) toast(context, j['error'] != null ? '${j['error']}' : 'صار «${m.name}» مشرفًا على تعليقاتك. يظهر له ذلك حين يدخل البث القادم.', bad: j['error'] != null);
     }

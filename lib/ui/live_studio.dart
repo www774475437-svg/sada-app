@@ -141,16 +141,25 @@ class _LiveStudioPageState extends State<LiveStudioPage> {
           ),
         ]),
       GroupCard(title: 'الناس', children: [
+        if (!other)
         GroupTile(
           icon: CupertinoIcons.question_circle_fill,
           title: 'أسئلة الناس',
           subtitle: !other && More.I.asks > 0 ? '${fig(More.I.asks)} سؤالًا ينتظر جوابك' : 'ما كتبه الناس إليك من «اسأل الشيخ»',
           onTap: () => push(context, SheikhQuestionsPage(host: other ? widget.uid : null)),
         ),
+        if (!other)
+          GroupTile(
+            icon: CupertinoIcons.lock_shield_fill,
+            color: kGreen,
+            title: 'حماية الرسائل',
+            subtitle: 'أسئلة الناس إليك مشفّرة لا يقرؤها غيرك. احفظ مفتاحك بكلمة',
+            onTap: () => vaultSheet(context),
+          ),
         GroupTile(
           icon: CupertinoIcons.person_2_fill,
           title: 'مشرفو التعليقات',
-          subtitle: 'يحذفون التعليقات، ويفتحونها ويغلقونها، ويجيبون الأسئلة. تضيفهم بضغطة مطوّلة على تعليق أحدهم في البث',
+          subtitle: 'يحذفون التعليقات، ويفتحونها ويغلقونها. تضيفهم بضغطة مطوّلة على تعليق أحدهم في البث',
           onTap: () => push(context, _ModsPage(host: other ? widget.uid : null)),
         ),
       ]),
@@ -1258,7 +1267,7 @@ class _ModsPageState extends State<_ModsPage> {
             : ListView(padding: EdgeInsets.only(bottom: barRoom(context) + 20), children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-                  child: Text('في البث: اضغط مطوّلًا على تعليق من تريده، ثم «اجعله مشرفًا على التعليقات». فيحذف التعليقات المخالفة، ويفتحها ويغلقها، ويجيب أسئلة الناس معك.',
+                  child: Text('في البث: اضغط مطوّلًا على تعليق من تريده، ثم «اجعله مشرفًا على التعليقات». فيحذف التعليقات المخالفة، ويفتحها ويغلقها. أما أسئلة الناس إليك فمشفّرة لك وحدك.',
                       style: TextStyle(color: mutedOf(context), fontSize: 13, height: 1.7)),
                 ),
                 if (list!.isEmpty)

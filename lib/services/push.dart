@@ -20,7 +20,8 @@ class Push extends ChangeNotifier {
   void Function(Map<String, dynamic> data)? onOpen;
   Map<String, dynamic>? _pending;
 
-  bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android);
+  // the iPhone too: Apple carries them through the app's notification key
+  bool get supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> start() async {
     if (!supported || ready) return;
