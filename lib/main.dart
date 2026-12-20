@@ -25,6 +25,9 @@ import 'ui/sheikhs_tab.dart';
 import 'ui/staff.dart' show inviteFromClipboard;
 import 'ui/live_room.dart';
 import 'ui/live_studio.dart';
+import 'ui/reports.dart';
+import 'ui/series_page.dart';
+import 'ui/sheikh_page.dart';
 
 /// True in the copy built as a file for Android, outside the stores.
 const kSideload = bool.fromEnvironment('APK');
@@ -129,9 +132,22 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin, Widg
     final shot = kIsWeb && const bool.fromEnvironment('SHOTS') ? (Uri.base.queryParameters['shot'] ?? '') : '';
     LiveRoom.shotHost = kIsWeb && const bool.fromEnvironment('SHOTS') && Uri.base.queryParameters['host'] == '1';
     if (shot.isNotEmpty) {
-      Future.delayed(const Duration(seconds: 3), () {
+      Future.delayed(const Duration(seconds: 6), () {
         if (!mounted) return;
-        final page = shot == 'studio' ? const LiveStudioPage() : (shot == 'editor' ? const LiveEditorPage(id: 'p1') : (shot == 'stats' ? const LiveStatsPage() : LiveRoomPage(id: 'abc123')));
+        final sh = Library.I.sheikhs.isEmpty ? null : Library.I.sheikhs.first;
+        final Widget page = shot == 'studio'
+            ? const LiveStudioPage()
+            : shot == 'editor'
+                ? const LiveEditorPage(id: 'p1')
+                : shot == 'stats'
+                    ? const LiveStatsPage()
+                    : shot == 'sheikh' && sh != null
+                        ? SheikhPage(sh)
+                        : shot == 'series' && sh != null
+                            ? SeriesPage(sh.series.first)
+                            : shot == 'reports'
+                                ? const MyRepliesPage()
+                                : LiveRoomPage(id: 'abc123');
         Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => page));
       });
     }
